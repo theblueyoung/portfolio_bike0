@@ -4,6 +4,9 @@ import BeachPavilion from './BeachPavilion'
 import LifesavingKit from './LifesavingKit'
 import Promenade from './Promenade'
 import Vegetation from './Vegetation'
+import Sea from './Sea'
+import { SUN_DIR, SUN_COLOR } from '../materials'
+import { skyUniforms } from '../Sky'
 import { BEACH_EXAMPLE, WATER_Z, PROM_H } from './beachExample'
 
 /** Placement example (not wired into the app): terrace + pavilion, promenade with stairs, sand, patrol flags and tower. */
@@ -19,9 +22,7 @@ export default function BeachExample({ position = [0, 0, 0] as [number, number, 
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, sand.from + sandLen / 2]} receiveShadow>
         <planeGeometry args={[sand.width, sandLen]} /><meshStandardMaterial color="#e6d3a8" roughness={1} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, WATER_Z + 60]} receiveShadow>
-        <planeGeometry args={[sand.width, 120]} /><meshStandardMaterial color="#3f7f95" roughness={0.3} metalness={0.1} />
-      </mesh>
+      <Sea position={[0, 0.01, WATER_Z + 60]} width={sand.width} depth={120} sunDir={SUN_DIR} sunColor={SUN_COLOR} skyTop={skyUniforms.uTop} skyHorizon={skyUniforms.uHorizon} />
       <BeachPavilion position={pavilion.position} rotationY={pavilion.rotationY} length={pavilion.length} depth={pavilion.depth} />
       <Promenade curve={curve} width={promenade.width} height={promenade.height} stairs={promenade.stairs} seaSide={1} />
       <LifesavingKit {...lifesaving} />
