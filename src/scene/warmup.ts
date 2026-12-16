@@ -12,9 +12,11 @@ import * as THREE from 'three'
  *   shadow map, so the pass is never seen.
  * - order: nearest to the bike first, then outwards; during a chapter jump / Skip the destination goes first. A per-frame
  *   time budget keeps each frame short.
- * - boot (behind the loading screen, PM-0505): the start area (on screen + `nearM` around the bike) is drawn in one
- *   synchronous pass on the first frame, no budget, no waiting for async compiles — the budget is for frames people
- *   watch; behind the loading screen it only made them wait (≈ +0.7 s in SwiftShader, 3.1 s measured on the MacBook).
+ * - boot (behind the loading screen, PM-0505/0606): only what is on screen (+ `nearM`, 0 in the app) is drawn, in one
+ *   synchronous pass on the first frame — the same work the plain first frame did before the warm-up existed, so the
+ *   loading screen lifts as early as it used to. Everything else follows a few units per frame.
+ * - the per-frame budget watches both the pass's CPU time and the real frame time (GPU uploads / links land on the next
+ *   frame): batches start small (8), halve on a slow frame, grow slowly; at most 8 new compiles start per frame.
  * - units added later (a landmark GLB that arrives after the loading screen) are found by the per-frame rescan;
  *   `request(root)` lets their owner wait until they are warm before showing them (no first-frame stall).
  * - units that are not warm yet are left out of the frame (drawing them would stall it). Normally none are on screen
@@ -127,7 +129,8 @@ export class Warmup {
   inPass = false
   frame = 0
   budgetMs = 4                                // per-frame upload budget (ms of CPU in the pass)
-  cap = 24                                    // units per pass, adapted to the budget
+  cap = 8                                     // units per pass, adapted to the budget and to the real frame time
+  private minDt = 0                           // recent fastest frame (s): the frame time without warm-up work
   fixedCap = 0                                // debug (?warmBudget=n): fixed units per pass outside jumps (slow warm-up for tests)
   boost = true                                // debug (?warmBoost=0): no jump boost, so a jump can land mid-warm-up (tests)
   lost = false
@@ -213,11 +216,11 @@ export class Warmup {
    * One frame of work, right before the normal render. `focus` = where the bike is (or the jump destination while
    * `jumping`); `nearM` = radius that has to be warm before the loading screen may lift.
    */
-  tick(focus: THREE.Vector3, bike: THREE.Vector3, jumping: boolean, nearM: number) {
+  tick(focus: THREE.Vector3, bike: THREE.Vector3, jumping: boolean, nearM: number, dt = 0) {
     const t0 = performance.now()
-    try { this.step(focus, bike, jumping, nearM) } finally { this.stats.tickMs += performance.now() - t0 }
+    try { this.step(focus, bike, jumping, nearM, dt) } finally { this.stats.tickMs += performance.now() - t0 }
   }
-  private step(focus: THREE.Vector3, bike: THREE.Vector3, jumping: boolean, nearM: number) {
+  private step(focus: THREE.Vector3, bike: THREE.Vector3, jumping: boolean, nearM: number, dt: number) {
     const fast = jumping && this.boost
     const gl = this.gl, scene = this.scene, camera = this.camera
     if (!gl || !scene || !camera || this.lost || gl.getContext().isContextLost()) return
@@ -225,6 +228,15 @@ export class Warmup {
     if (this.frame % 120 === 0) this.pruneWarmList()
     this.scan() // every frame (one traverse, ~0.1 ms): anything mounted since the last frame is queued + gated before it can draw cold
     const gen = this.generation
+    // GPU-side feedback: the pass budget only sees CPU time; texture / buffer uploads and shader links finish on the GPU
+    // and show up as a long NEXT frame. A frame well over the recent fastest one → halve the batch (MacBook: 135–250 ms
+    // frames right after the loading screen with a CPU-only budget).
+    let slow = false
+    if (dt > 0) {
+      this.minDt = this.minDt ? Math.min(this.minDt * 1.01, dt) : dt
+      slow = dt > this.minDt * 1.5 + 0.008
+      if (slow && this.stats.nearDone) this.cap = Math.max(2, this.cap >> 1)
+    }
     if (this.prime) { // shadow-map render target etc.: allocated by the warm-up, not by the first normal frame after a restore
       this.prime = false; this.inPass = true
       try { uploadPass(gl, scene, camera, []); for (const rt of this.sources) gl.initRenderTarget(rt) } finally { this.inPass = false }
@@ -234,7 +246,7 @@ export class Warmup {
     // waiting to be shown) → nearest to the focus (the bike, or the jump destination)
     camera.updateMatrixWorld(); _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _f.setFromProjectionMatrix(_m)
     const d = new Map<Unit, number>(), inView = new Set<Unit>(), near = new Set<Unit>()
-    const boot = !this.stats.nearDone // behind the loading screen: the start area at full speed, nothing else
+    const boot = !this.stats.nearDone // behind the loading screen: what is on screen (+ nearM) at full speed, nothing else
     for (const u of this.queue) {
       const v = shown(u) && (!u.frustumCulled || _f.intersectsObject(u))
       if (v) inView.add(u)
@@ -244,14 +256,16 @@ export class Warmup {
     this.queue.sort((a, b) => d.get(a)! - d.get(b)!)
 
     // 1. start async compiles for the next units (cheap: shared materials resolve at once)
-    // (boot: every start-area unit at once — parallel compile, nothing on screen to keep smooth; the per-frame budget
-    //  made the loading screen wait ~2–3 s for what the old first frame did in one go)
+    // (boot: what is on screen, at once and synchronously — the same work the plain first frame did before the warm-up
+    //  existed; everything else follows after the loading screen, a few units per frame)
     const inFlight = boot ? Infinity : fast ? 96 : 32
+    let starts = boot ? Infinity : fast ? 24 : 8 // new compiles per frame: their synchronous part is on this frame too
     const nT = this.targets.length, ready = (u: Unit) => (this.compiled.get(u) ?? -1) >= nT
     let other = false // something was compiled / drawn through a layer-limited camera this tick (see the screen pass below)
     for (const list of [this.queue, this.variantQueue]) for (const u of list) {
       if (this.compiling.size >= inFlight) break
       if (boot || ready(u) || this.compiling.has(u)) continue
+      if (starts-- <= 0) break
       this.compiling.add(u)
       // the screen variant, plus each target's (render target bound during the synchronous part: it's in the program key)
       const jobs = [gl.compileAsync(u, camera, scene)], rt0 = gl.getRenderTarget()
@@ -283,7 +297,7 @@ export class Warmup {
         if (batch.length || other) uploadPass(gl, scene, camera, batch)
       } finally { this.inPass = false }
       const ms = performance.now() - p0 // over budget → smaller batches next frame, well under → bigger
-      if (!boot) this.cap = ms > this.budgetMs ? Math.max(4, this.cap >> 1) : ms < this.budgetMs / 2 ? Math.min(128, this.cap + 8) : this.cap
+      if (!boot) this.cap = ms > this.budgetMs ? Math.max(2, this.cap >> 1) : ms < this.budgetMs / 2 && !slow ? Math.min(64, this.cap + 2) : this.cap
       this.stats.passes++; this.stats.passMs += ms
       for (const u of batch) { if (this.warm.has(u)) this.stats.dupes++; this.warm.add(u); this.warmList.push(u); this.queued.delete(u); this.stats.warmed++ }
       const set = new Set(batch); this.queue = this.queue.filter((u) => !set.has(u))

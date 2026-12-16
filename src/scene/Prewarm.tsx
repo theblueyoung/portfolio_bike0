@@ -5,8 +5,10 @@ import { warmup } from './warmup'
 import { journey } from '../store/journey'
 import { pointAt } from './path'
 
-/** radius around the bike that must be warm before the loading screen lifts (the start area; the rest follows per frame) */
-const NEAR_M = 260
+/** radius around the bike that must be warm (besides what is on screen) before the loading screen lifts. 0: only the
+ *  first view, like the plain first frame before the warm-up (MacBook: 260 m lifted the loading screen 0.8–1.4 s later);
+ *  the rest follows per frame while the intro is up, and anything not warm yet sits out a frame instead of stalling it */
+const NEAR_M = 0
 const _focus = new THREE.Vector3(), _bike = new THREE.Vector3()
 
 /**
@@ -34,10 +36,10 @@ export default function Prewarm({ onDone }: { onDone: () => void }) {
     return () => { canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', restored) }
   }, [gl, scene, camera])
   useFrame(() => warmup.ungate(), -3) // before everyone else: units left out of the last frame are back
-  useFrame(() => { // after the other frame callbacks (Rig, Jet…), right before R3F's own render of this frame
+  useFrame((_, dt) => { // after the other frame callbacks (Rig, Jet…), right before R3F's own render of this frame
     pointAt(journey.current, _bike)
     pointAt(journey.fast ? journey.target : journey.current, _focus)
-    warmup.tick(_focus, _bike, journey.fast, NEAR_M)
+    warmup.tick(_focus, _bike, journey.fast, NEAR_M, dt)
     if (!done.current && warmup.stats.nearDone) { done.current = true; onDone() }
   })
   return null
