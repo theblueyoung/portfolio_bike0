@@ -35,5 +35,8 @@ export default function Sky() {
   const { camera } = useThree()
   const mat = useMemo(() => new THREE.ShaderMaterial({ uniforms: skyUniforms, vertexShader: vert, fragmentShader: frag, side: THREE.BackSide, depthWrite: false, fog: false }), [])
   useFrame(() => mesh.current.position.copy(camera.position), -2)
-  return <mesh ref={mesh} renderOrder={-10} frustumCulled={false} material={mat}><sphereGeometry args={[400, 32, 16]} /></mesh>
+  // drawn LAST among the opaques (PM-PERF-M): it sits exactly on the far plane (z = w → depth 1.0, the clear value), so with
+  // the default LessEqual test it still fills every pixel nothing covers, but covered pixels fail early-z and the sky's
+  // fragment shader no longer runs under the whole city first (full-screen overdraw). Transparent passes still come after.
+  return <mesh ref={mesh} renderOrder={1000} frustumCulled={false} material={mat}><sphereGeometry args={[400, 32, 16]} /></mesh>
 }
