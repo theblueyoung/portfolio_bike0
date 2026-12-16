@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PBR_COMMON, PBR_ROUGHNESS, PBR_NORMAL } from './pbr'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { releaseTree, LOD_HYSTERESIS } from './release'
 
@@ -146,23 +147,37 @@ export function structureMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying float vUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz; vUp = normal.y;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying vec3 vLP; varying float vUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz; vLP = transformed; vUp = normal.y;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying float vUp;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying vec3 vLP; varying float vUp;\n' + PBR_COMMON)
       .replace('#include <color_fragment>', `#include <color_fragment>
+float pH = 0.0; float pR = -1.0;
+float grain = pbrFbm(vPW * 7.0);
+float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vPW.y + vPW.x));
 if (vUp > 0.9) {
+  // paving slabs: recessed joints, per-slab tone, foot-polished centres slightly smoother
   vec2 q = vPW.xz / 1.2; vec2 c = fract(q); vec2 d = min(c, 1.0 - c);
   float seam = 1.0 - smoothstep(0.0, 0.025, min(d.x, d.y));
   float tone = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
   float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(q.x), fwidth(q.y)));
-  diffuseColor.rgb *= mix(0.98, (0.96 + tone * 0.06) * (1.0 - seam * 0.18), aa);
+  diffuseColor.rgb *= mix(0.98, (0.96 + tone * 0.06) * (1.0 - seam * 0.18) * (0.97 + 0.06 * grain), aa);
+  pH = (-seam * 0.006 + grain * 0.001) * aa * dist;
+  pR = mix(0.78 + 0.1 * grain, 0.95, seam);
 } else {
-  // sandstone courses on the wall faces
+  // sandstone courses on the wall faces: recessed beds, block-to-block tone, salt/wet staining near the sand
   float course = fract(vPW.y / 0.4);
   float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(vPW.y / 0.4));
-  diffuseColor.rgb *= mix(0.985, 1.0 - (1.0 - smoothstep(0.0, 0.06, min(course, 1.0 - course))) * 0.15, aa);
+  float bed = 1.0 - smoothstep(0.0, 0.06, min(course, 1.0 - course));
+  float block = pbrNoise(vec3(floor((vPW.x + vPW.z) / 0.9 + floor(vPW.y / 0.4) * 0.5), floor(vPW.y / 0.4), 5.0));
+  diffuseColor.rgb *= mix(0.985, (1.0 - bed * 0.15) * (0.94 + 0.1 * block) * (0.95 + 0.08 * grain), aa);
+  float wet = 1.0 - smoothstep(0.05, 0.55, vLP.y + (grain - 0.5) * 0.25);   // darker, smoother band at the foot
+  diffuseColor.rgb *= 1.0 - 0.22 * wet;
+  pH = (-bed * 0.01 + grain * 0.002) * aa * dist;
+  pR = mix(mix(0.86 + 0.08 * grain, 0.96, bed), 0.6, wet);
 }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + PBR_ROUGHNESS)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + PBR_NORMAL)
   }
   m.customProgramCacheKey = () => 'promenade-structure'
   return m
