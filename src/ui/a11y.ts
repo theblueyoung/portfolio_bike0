@@ -30,3 +30,19 @@ export function openerFor<T extends Focusable>(active: T | null, body: T | null,
 export function returnTarget<T extends Focusable>(opener: T | null, body: T | null, fallback: T | null): T | null {
   return opener && opener !== body && opener.isConnected ? opener : fallback
 }
+
+/** ← / → between works (list cards or detail pages): bounded, no wrap-around. `i` = -1 when nothing is selected yet. */
+export function stepIndex(i: number, dir: 1 | -1, n: number): number {
+  if (n <= 0) return -1
+  if (i < 0) return dir > 0 ? 0 : n - 1
+  return Math.max(0, Math.min(n - 1, i + dir))
+}
+/** arrow keys that belong to the focused control (media seek, text fields) are left alone */
+export const ownsArrows = (target: unknown) => {
+  const el = target as Closest | null
+  return !!el && typeof el.closest === 'function' && el.closest('video, audio, input, textarea, select, [contenteditable="true"]') != null
+}
+
+/** an auto-repeated Enter / Space: after an overlay closes, a key still held from closing it must not activate the
+ *  control that focus just returned to (that would re-open the overlay) */
+export const isRepeatActivation = (e: { key: string; repeat: boolean }) => e.repeat && (e.key === 'Enter' || e.key === ' ')

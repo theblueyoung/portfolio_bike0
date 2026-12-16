@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { openerFor, returnTarget } from '../ui/a11y'
+import { openerFor, returnTarget, isRepeatActivation } from '../ui/a11y'
 
 // opener handed from an overlay that just closed to one that opens right after it
 let handoff: Element | null = null
@@ -13,6 +13,17 @@ const openers = new WeakMap<Element, Element | null>()
  * - on close, focus goes back to the element that opened it — across overlay hand-offs (About → Works) too — or to the
  *   menu button if that element is gone (e.g. a menu item, or a deep link with no opener)
  */
+/** Until the Enter / Space that closed the overlay is released, its auto-repeat must not click the restored focus. */
+function guardHeldKey() {
+  const swallow = (e: KeyboardEvent) => {
+    if (isRepeatActivation(e)) { e.preventDefault(); e.stopPropagation(); return }
+    if (!e.repeat) off() // a fresh key press: the user is acting again
+  }
+  const up = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') off() }
+  const off = () => { window.removeEventListener('keydown', swallow, true); window.removeEventListener('keyup', up, true) }
+  window.addEventListener('keydown', swallow, true); window.addEventListener('keyup', up, true)
+}
+
 export function useDialogFocus<T extends HTMLElement>(open: boolean, view: string) {
   const ref = useRef<T>(null)
   const back = useRef<Element | null>(null)
@@ -43,6 +54,7 @@ export function useDialogFocus<T extends HTMLElement>(open: boolean, view: strin
         if (document.activeElement && document.activeElement !== document.body) return // another overlay took focus
         const to = returnTarget(b, document.body, document.querySelector('.burger')) as HTMLElement | null
         to?.focus()
+        guardHeldKey()
       })
     }
   }, [open])

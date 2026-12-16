@@ -18,7 +18,7 @@ export default function Sections() {
   const { t } = useTranslation(['content', 'ui'])
   const id = hash.slice(1) as Id
   const open = SECTION_IDS.includes(id)
-  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && clearHash(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.repeat) clearHash() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
   const dlg = useDialogFocus<HTMLDivElement>(open, id)
   if (!SECTION_IDS.includes(id)) return null
   const arr = <T,>(k: string) => (t(`content:${id}.${k}`, { returnObjects: true }) as unknown as T[]) ?? []

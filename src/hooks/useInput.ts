@@ -26,9 +26,21 @@ export function flickPx(samples: TouchSample[], now: number, reduced: boolean) {
   return Math.max(-FLICK.capPx, Math.min(FLICK.capPx, v * FLICK.k))
 }
 
+/** A trackpad keeps sending "momentum" wheel events for a second or two after the fingers lift. Events closer together
+ *  than this belong to one stream; after an overlay closes, the rest of a stream that was scrolling it is dropped. */
+export const WHEEL_STREAM_GAP = 250 // ms
+/** pure: is a wheel event at `t` still part of the stream whose previous event was at `prev`? */
+export const continuesStream = (t: number, prev: number, gap = WHEEL_STREAM_GAP) => t - prev < gap
+// wheel timing is tracked even while the hook is disabled (overlay open), so the hand-over can be detected
+let lastWheelAt = -1e9, prevWheelAt = -1e9
+if (typeof window !== 'undefined') window.addEventListener('wheel', (e) => { prevWheelAt = lastWheelAt; lastWheelAt = e.timeStamp }, { passive: true, capture: true })
+
 export function useInput(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
+    // Leftovers from the overlay that just closed must not drive the ride:
+    let wheelLatch = continuesStream(performance.now(), lastWheelAt) // a momentum stream still running from the overlay
+    let staleRepeat = true // auto-repeat of a key that was already held when the overlay closed
     const push = (dv: number) => {
       stopFeed() // any new wheel / key / touch input takes over from a running flick
       const ui = useUi.getState()
@@ -39,8 +51,13 @@ export function useInput(enabled: boolean) {
     }
     // input that starts on an overlay (works / sections / menu) is theirs: native scrolling, no ride. App also disables
     // this hook while an overlay is open; the guard keeps that true for any overlay added later.
-    const wheel = (e: WheelEvent) => { if (isOverlayTarget(e.target)) return; e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY; push(Math.max(-400, Math.min(400, dy)) * WHEEL_K) }
+    const wheel = (e: WheelEvent) => {
+      if (isOverlayTarget(e.target)) return
+      if (wheelLatch) { if (continuesStream(e.timeStamp, prevWheelAt)) { e.preventDefault(); return } wheelLatch = false }
+      e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY; push(Math.max(-400, Math.min(400, dy)) * WHEEL_K)
+    }
     let ty = 0
+    let active = false // a ride gesture began with a touchstart this hook saw (not a finger that was down before it enabled)
     let samples: TouchSample[] = []
     let skip = false // current gesture is not the ride's: started on an overlay, or became a pinch-zoom (two fingers)
     let raf = 0
@@ -58,22 +75,26 @@ export function useInput(enabled: boolean) {
     }
     const ts = (e: TouchEvent) => {
       if (e.touches.length > 1) { skip = true; samples = []; return } // second finger down: let the browser zoom
-      skip = isOverlayTarget(e.target); if (skip) return
+      skip = isOverlayTarget(e.target); active = !skip; if (skip) return
       stopFeed(); ty = e.touches[0].clientY; samples = [{ t: e.timeStamp, y: ty }]
     }
     const tm = (e: TouchEvent) => {
       if (skip || e.touches.length > 1) { skip = true; return } // no preventDefault: native scroll / pinch-zoom
+      if (!active) return // finger already down when the overlay closed: its stale start point would make a jump
       e.preventDefault(); const y = e.touches[0].clientY; push((ty - y) * TOUCH_K); ty = y
       samples.push({ t: e.timeStamp, y }); if (samples.length > 24) samples.shift()
     }
     const te = (e: TouchEvent) => {
       if (e.touches.length) return
-      if (skip) { skip = false; samples = []; return }
+      const was = active; active = false
+      if (skip || !was) { skip = false; samples = []; return }
       const px = flickPx(samples, e.timeStamp, useUi.getState().reduced); samples = []
       if (px && useUi.getState().started && !journey.fast) feed(px * TOUCH_K) // only once riding; never fights a Skip/jump
     }
     const key = (e: KeyboardEvent) => {
       if (isOverlayTarget(e.target)) return // arrows / space scroll the focused overlay
+      if (e.repeat && staleRepeat) { if (['ArrowDown', 'PageDown', ' ', 'ArrowUp', 'PageUp'].includes(e.key)) e.preventDefault(); return }
+      if (!e.repeat) staleRepeat = false
       if (['ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); push(KEY_DV) }
       else if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); push(-KEY_DV) }
     }
@@ -85,6 +106,9 @@ export function useInput(enabled: boolean) {
     return () => {
       window.removeEventListener('wheel', wheel); window.removeEventListener('touchstart', ts)
       window.removeEventListener('touchmove', tm); window.removeEventListener('touchend', te); window.removeEventListener('keydown', key); stopFeed()
+      // disabled = an overlay / the menu opened: the ride pauses, so nothing coasts on behind it or after it closes
+      // (deliberate Skip / chapter jumps — journey.fast — keep going)
+      if (!journey.fast) { journey.impulse = 0; journey.velocity = 0 }
     }
   }, [enabled])
 }
