@@ -103,3 +103,12 @@
 - 접근성 점검(수정 불필요): 포커스 링 전 버튼 표시, 아이콘 버튼 이름 있음, 화살표/PageDown 이동, KR 전환 시 진행률 유지·`html lang`/`localStorage` 갱신, Reduced Motion에서 CSS 애니메이션 0.
 - 번들: index 690 kB(gzip 200) + Scene 738 kB(gzip 212). UI가 `scene/path`·drei `useProgress`를 import해 three가 초기 청크에 포함되지만, Scene이 인트로와 동시에 로드되므로 분리 이득 작음 → 조치 안 함. 폰트는 unicode-range 동적 서브셋이라 실제 다운로드는 사용 글리프만.
 - **재개점**: 남은 Cloud 항목 = 챕터별 QA 스크린샷 점검, 초반 구간 draw call(450대) 원인, Local 결과 교차 검수(push 후).
+
+### 12/16 Cloud — 독립 모듈 텍스처-프리 PBR (로컬 커밋, 미push)
+- `src/scene/sydney/pbr.ts`: 공용 노이즈/fbm + 미분 범프(Mikkelsen) + 거칠기 오버라이드. 텍스처 다운로드·메모리 0.
+- houses(c570c9f): 벽돌 줄눈 함몰·얼룩, 판벽 겹침, 기와 배럴, 함석 골+녹, 스투코, 하단 때.
+- promenade(f3f0913): 포장 줄눈 함몰·판석 톤, 사암 블록 톤, 벽 하단 젖은 띠.
+- pavilion(18e3103): 스투코 렌더 재질(인스턴싱 대응), 기와 립·조인트 범프.
+- street(fdfc982): 노면 표시 마모(타이어 긁힘·피팅, discard), 범프는 패턴 주기 <10px에서 페이드 → 지붕 체커 모아레 제거.
+- 검증: tsc/build OK, 노드 테스트 12/12, 렌더 콘솔 에러 0. QA 이미지 `docs/art/qa/sydney_pbr_*.jpg`(캐릭터 없음).
+- 재개 지점: StreetSigns/Furniture 재질은 앱 연결 파일이라 PM 확인 후 진행. 12/17 정오 이후 콘텐츠·i18n·배포 준비로 전환.
