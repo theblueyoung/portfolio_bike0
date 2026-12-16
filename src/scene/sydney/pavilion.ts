@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
  * Australian beach pavilion (inter-war seaside civic style: long two-storey block, round-arched ground-floor arcade,
@@ -11,7 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  *
  * LOD
  *   high  (< lodDistance): extruded arch bays, piers, trims, framed windows, tiled roof shader.   budget ≤ 8 draw calls
- *   low   (≥ lodDistance): one merged vertex-coloured mesh (massing + dark arcade band + roof).  budget = 1 draw call
+ *   low   (≥ lodDistance, default 220 m): one merged vertex-coloured mesh (massing + flat arch / window openings + roof). 1 draw call
  */
 
 export interface PavilionOptions {
@@ -175,7 +176,7 @@ function buildHigh(d: Dims, mat: PavilionMaterials, cast: boolean) {
   const walls: THREE.Matrix4[] = []
   const box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number) => walls.push(M(cx, cy, cz, 0, sx, sy, sz))
   box(0, H1 + H2 / 2, 0, L, H2, D)                                   // upper storey block (full footprint)
-  box(0, H1 / 2, -D / 2 + LOGGIA / 2 - 0.0, L - 2 * T, H1, D - LOGGIA - T) // ground-floor rooms behind the loggia (back part)
+  box(0, H1 / 2, -D / 2 + (D - LOGGIA - T) / 2, L - 2 * T, H1, D - LOGGIA - T) // ground-floor rooms behind the loggia (back wall flush with the upper storey)
   const portD = PORT_OUT + T
   box(0, H1 * 1.32 + (PORT_H - H1 * 1.32) / 2, D / 2 + PORT_OUT / 2, PORT_BAYS * bay + 0.4, PORT_H - H1 * 1.32, portD) // portico upper mass
   for (const s of [-1, 1]) box(s * (portHalf + 0.25), H1 * 1.32 / 2, D / 2 + PORT_OUT / 2, 0.5, H1 * 1.32, portD)      // portico side cheeks
@@ -239,12 +240,29 @@ function buildHigh(d: Dims, mat: PavilionMaterials, cast: boolean) {
 
 // ---------- low detail (single merged mesh) ----------
 function buildLow(d: Dims, mat: PavilionMaterials, cast: boolean) {
-  const { L, D, bay, H1, H2, ROOF_H, EAVE, PORT_BAYS, PORT_OUT, PORT_H, T } = d
-  const portD = PORT_OUT + T
+  const { L, D, bay, nBays, nSide, sideBay, H1, H2, ROOF_H, EAVE, PORT_BAYS, PORT_OUT, PORT_H, T, ARCH_W, SPRING } = d
+  const portD = PORT_OUT + T, portHalf = (PORT_BAYS * bay) / 2
+  const zf = D / 2 - 0.8 + 0.02, zp = D / 2 + PORT_OUT + T / 2 + 0.02   // just proud of the massing / portico faces
+  // flat openings that keep the near level's rhythm at the switch: arched arcade openings + upper windows (2–8 tris each)
+  const arch = new THREE.ShapeGeometry((() => { const r = ARCH_W / 2, sh = new THREE.Shape(); sh.moveTo(-r, 0); sh.lineTo(r, 0); sh.lineTo(r, SPRING); sh.absarc(0, SPRING, r, 0, Math.PI, false); sh.lineTo(-r, 0); return sh })(), 3)
+  const winQ = new THREE.PlaneGeometry(bay * 0.42 + 0.22, 2.2), wy = H1 + 0.55 + 1.0
+  const OPEN = '#8f7e62', WIN = '#46555c'
+  const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number, sy = 1) => g.clone().scale(1, sy, 1).rotateY(ry).translate(x, y, z)
+  const openings: THREE.BufferGeometry[] = [], wins: THREE.BufferGeometry[] = []
+  for (let i = 0; i < nBays; i++) {
+    const x = -L / 2 + bay * (i + 0.5)
+    if (Math.abs(x) < portHalf) openings.push(at(arch, x, 0, zp, 0, 1.32))
+    else { openings.push(at(arch, x, 0, zf, 0)); wins.push(at(winQ, x, wy, zf, 0)) }
+    wins.push(at(winQ, x, wy, -D / 2 + 0.4 - 0.02, Math.PI))
+  }
+  for (const s of [-1, 1]) for (let j = 0; j < nSide; j++) {
+    const z = -D / 2 + sideBay * (j + 0.5)
+    openings.push(at(arch, s * (L / 2 + 0.02), 0, z, s * Math.PI / 2)); wins.push(at(winQ, s * (L / 2 + 0.02), wy, z, s * Math.PI / 2))
+  }
+  wins.push(at(new THREE.PlaneGeometry(2.2, 3.2), 0, H1 * 1.32 + 2.4, zp, 0))
   const parts = [
     colorize(boxAt(0, (H1 + H2) / 2, -0.4, L, H1 + H2, D - 0.8), C.wall),
-    colorize(boxAt(0, H1 * 0.42, D / 2 - 0.39, L - 1.2, H1 * 0.72, 0.02), '#9c8c70'),             // dark arcade band
-    colorize(boxAt(0, H1 + H2 * 0.55, D / 2 - 0.39, L - 1.6, H2 * 0.45, 0.02), '#8a8f8f'),       // window band
+    ...openings.map((g) => colorize(g, OPEN)), ...wins.map((g) => colorize(g, WIN)),
     colorize(boxAt(0, PORT_H / 2, D / 2 + PORT_OUT / 2, PORT_BAYS * bay + 0.4, PORT_H, portD), C.wall),
     colorize(boxAt(0, PORT_H + 0.45, D / 2 + PORT_OUT / 2, PORT_BAYS * bay * 0.55, 0.9, portD * 0.7), C.trim),
     colorize(hipRoofGeometry(L + EAVE * 2, D + EAVE * 2, ROOF_H).translate(0, H1 + H2, 0), C.roof),
@@ -260,7 +278,7 @@ export function buildPavilion(o: PavilionOptions = {}, materials: PavilionMateri
   const cast = o.castShadow ?? true
   const lod = new THREE.LOD(); lod.name = 'beach-pavilion'
   lod.addLevel(buildHigh(d, materials, cast), 0)
-  lod.addLevel(buildLow(d, materials, cast), o.lodDistance ?? 160)
+  lod.addLevel(buildLow(d, materials, cast), o.lodDistance ?? 220, LOD_HYSTERESIS)
   lod.userData.dims = { length: d.L, depth: d.D + d.PORT_OUT, height: Math.max(d.PORT_H + 1.4, d.H1 + d.H2 + d.ROOF_H) }
   return lod
 }
@@ -279,7 +297,10 @@ export function levelStats(level: THREE.Object3D) {
 }
 
 /** release geometries (materials are disposed by the owner of the shared set) */
-export function disposePavilion(lod: THREE.LOD) {
-  const seen = new Set<THREE.BufferGeometry>()
-  lod.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose() } ; if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose() })
+export function disposePavilion(lod: THREE.LOD, mats?: PavilionMaterials) { return releaseTree(lod, mats ? Object.values(mats) : []) }
+
+/** Build with its own materials; `dispose()` frees everything (used by the component and the lifecycle test). */
+export function createPavilion(o: PavilionOptions = {}) {
+  const mats = pavilionMaterials(), lod = buildPavilion(o, mats)
+  return { object: lod, lod, mats, dispose: () => disposePavilion(lod, mats) }
 }

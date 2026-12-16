@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
  * Australian surf-beach lifesaving kit: red-over-yellow patrol flags and an elevated lifeguard tower, with a sea-breeze
@@ -19,8 +20,8 @@ export interface LifesavingOptions {
   flags?: [number, number][]        // pole base positions (x, z); default: a pair 40 m apart
   tower?: { x: number; z: number; yaw?: number } | null // default (0, 0, 0)
   windDir?: [number, number]        // default onshore-ish (1, -0.4)
-  flagLod?: number                  // default 90 m
-  towerLod?: number                 // default 150 m
+  flagLod?: number                  // default 150 m (rippled → flat cloth; flags are ~8 px there, the shading change is not visible)
+  towerLod?: number                 // default 200 m (cabin detail is sub-pixel there)
   castShadow?: boolean
 }
 
@@ -170,7 +171,7 @@ export function lifesavingMaterials(animated = true) {
 export type LifesavingMaterials = ReturnType<typeof lifesavingMaterials>
 
 function towerLow() {
-  const { deck, cabW, cabD, cabH, legSpread } = TOWER
+  const { deck, cabW, cabD, cabH } = TOWER
   const col = (g: THREE.BufferGeometry, hex: string) => {
     const n = g.toNonIndexed(), c = new THREE.Color(hex), a = new Float32Array(n.attributes.position.count * 3)
     for (let i = 0; i < a.length; i += 3) c.toArray(a, i)
@@ -178,11 +179,16 @@ function towerLow() {
   }
   const parts = [
     col(new THREE.BoxGeometry(cabW, cabH, cabD).translate(0, deck + 0.18 + cabH / 2, 0), COL.white),
-    col(new THREE.BoxGeometry(cabW + 0.04, 0.44, cabD + 0.04).translate(0, deck + 0.4, 0), COL.red),
+    col(new THREE.BoxGeometry(cabW + 0.04, 0.22, cabD + 0.04).translate(0, deck + 0.18 + 0.3, 0), COL.red),      // red / yellow bands as on the near level
+    col(new THREE.BoxGeometry(cabW + 0.04, 0.22, cabD + 0.04).translate(0, deck + 0.18 + 0.08, 0), COL.yellow),
+    // rear stair (one sloped slab) and roof mast, so the silhouette matches the near level at the switch
+    col(new THREE.BoxGeometry(0.9, 0.12, Math.hypot(2.85, deck - 0.06)).rotateX(Math.atan2(deck - 0.06, 2.85)).translate(0.6, (deck + 0.06) / 2, -cabD / 2 - 1.675), COL.timber),
+    col(new THREE.BoxGeometry(0.06, 1.6, 0.06).translate(cabW / 2 - 0.3, deck + 0.18 + cabH + 0.9, -cabD / 2 + 0.3), COL.steel),
     col(new THREE.BoxGeometry(cabW - 0.2, cabH - 1.3, 0.05).translate(0, deck + 0.18 + 0.9 + (cabH - 1.3) / 2, cabD / 2 + 0.03), COL.glass),
     col(new THREE.BoxGeometry(cabW + 1.0, 0.16, cabD + 1.4).translate(0, deck + 0.18 + cabH + 0.08, 0.3), COL.white),
     col(new THREE.BoxGeometry(cabW + 0.6, 0.18, cabD + 1.3).translate(0, deck + 0.09, 0.35), COL.timber),
-    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => col(new THREE.BoxGeometry(0.16, deck, 0.16).translate(sx * legSpread, deck / 2, sz * legSpread * 0.9), COL.steel))),
+    // the near level's splayed legs + X braces (first 12 steel struts), as 4-sided prisms: same silhouette, few tris
+    ...towerParts().steel.slice(0, 12).map((m) => col(new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true).rotateY(Math.PI / 4).applyMatrix4(m), COL.steel)),
   ]
   return mergeGeometries(parts)!
 }
@@ -211,7 +217,7 @@ export function buildLifesaving(o: LifesavingOptions = {}, mats: LifesavingMater
   const centre = flags.reduce((a, [x, z]) => a.add(new THREE.Vector3(x, 0, z)), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, flags.length))
   flagLod.position.copy(centre)
   clothHi.position.sub(centre); clothLo.position.sub(centre) // instance matrices are absolute; offset back
-  flagLod.addLevel(clothHi, 0); flagLod.addLevel(clothLo, o.flagLod ?? 90)
+  flagLod.addLevel(clothHi, 0); flagLod.addLevel(clothLo, o.flagLod ?? 150, LOD_HYSTERESIS)
   group.add(flagLod)
 
   // ---- tower ----
@@ -227,7 +233,7 @@ export function buildLifesaving(o: LifesavingOptions = {}, mats: LifesavingMater
     const lo = new THREE.Mesh(towerLow(), mats.low); lo.name = 'tower-low'; lo.castShadow = cast; lo.receiveShadow = true
     towerLod = new THREE.LOD(); towerLod.name = 'tower-lod'
     towerLod.position.set(t.x, 0, t.z); towerLod.rotation.y = t.yaw ?? 0
-    towerLod.addLevel(hi, 0); towerLod.addLevel(lo, o.towerLod ?? 150)
+    towerLod.addLevel(hi, 0); towerLod.addLevel(lo, o.towerLod ?? 200, LOD_HYSTERESIS)
     group.add(towerLod)
   }
 
@@ -247,6 +253,10 @@ export function objStats(o: THREE.Object3D) {
   return { drawCalls, triangles }
 }
 
-export function disposeLifesaving(g: THREE.Object3D) {
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose() } })
+export function disposeLifesaving(g: THREE.Object3D, mats?: LifesavingMaterials) { return releaseTree(g, mats ? Object.values(mats) : []) }
+
+/** Build with its own materials; `dispose()` frees everything (used by the component and the lifecycle test). */
+export function createLifesaving(o: LifesavingOptions = {}, animated = true) {
+  const mats = lifesavingMaterials(animated), kit = buildLifesaving(o, mats)
+  return { ...kit, object: kit.group, mats, dispose: () => disposeLifesaving(kit.group, mats) }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
  * Australian street kit: road markings + street lights along any centre-line curve (left-hand traffic).
@@ -242,6 +243,10 @@ export function groupStats(g: THREE.Object3D) {
   return { drawCalls, triangles }
 }
 
-export function disposeStreet(g: THREE.Object3D) {
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose() } })
+export function disposeStreet(g: THREE.Object3D, mats?: StreetMaterials) { return releaseTree(g, mats ? Object.values(mats) : []) }
+
+/** Build with its own materials; `dispose()` frees everything (used by the component and the lifecycle test). */
+export function createStreet(o: StreetOptions = {}) {
+  const mats = streetMaterials(), kit = buildStreet(o, mats)
+  return { ...kit, object: kit.group, mats, dispose: () => disposeStreet(kit.group, mats) }
 }

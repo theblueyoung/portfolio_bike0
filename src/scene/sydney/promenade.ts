@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
  * Beach promenade kit: a raised concrete walk on a sandstone sea wall, a galvanised railing along the sea edge,
@@ -19,7 +20,7 @@ export interface PromenadeOptions {
   stairs?: number[]                   // arc-length fractions where a flight goes down to the sand (default [0.25, 0.75])
   stairWidth?: number                 // default 3
   postSpacing?: number                // default 2
-  railLod?: number                    // default 120
+  railLod?: number                    // default 200 (beyond the curve's half length; the thin rail line is ~1 px there)
 }
 
 export const PROMENADE_BUDGET = { structure: { drawCalls: 1, triangles: 20000 }, railing: { drawCalls: 1 } }
@@ -34,7 +35,7 @@ export function promenadeLayout(o: PromenadeOptions = {}) {
   const sw = o.stairWidth ?? 3
   const stairs = (o.stairs ?? [0.25, 0.75]).map((f) => f * length).filter((s) => s > sw && s < length - sw)
   const nSteps = Math.ceil(height / STEP.rise)
-  return { curve, width, height, sea, length, stairs, sw, nSteps, rise: height / nSteps, run: nSteps * STEP.tread, postSpacing: o.postSpacing ?? 2, railLod: o.railLod ?? 120 }
+  return { curve, width, height, sea, length, stairs, sw, nSteps, rise: height / nSteps, run: nSteps * STEP.tread, postSpacing: o.postSpacing ?? 2, railLod: o.railLod ?? 200 }
 }
 type Layout = ReturnType<typeof promenadeLayout>
 
@@ -219,16 +220,15 @@ export function buildPromenade(o: PromenadeOptions = {}) {
   // LOD centre = curve midpoint; rail instances are absolute, so offset the mesh back
   const mid = frame(L, L.length / 2).p
   railLod.position.copy(mid); rail.position.copy(mid).negate()
-  railLod.addLevel(rail, 0); railLod.addLevel(new THREE.Object3D(), L.railLod + L.length / 2)
+  railLod.addLevel(rail, 0); railLod.addLevel(new THREE.Object3D(), L.railLod + L.length / 2, LOD_HYSTERESIS)
   group.add(railLod)
   return { group, structure, rail, railLod, layout: L, railing: rd }
 }
 
-export function disposePromenade(g: THREE.Object3D) {
-  g.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (!m.isMesh) return
-    m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose())
-    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose()
-  })
+export function disposePromenade(g: THREE.Object3D) { return releaseTree(g) }
+
+/** Build (owns its materials); `dispose()` frees everything (used by the component and the lifecycle test). */
+export function createPromenade(o: PromenadeOptions = {}) {
+  const kit = buildPromenade(o)
+  return { ...kit, object: kit.group, dispose: () => disposePromenade(kit.group) }
 }

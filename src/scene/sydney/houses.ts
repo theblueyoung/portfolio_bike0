@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
  * Australian suburban houses — three generic Sydney types with seeded variation (no real addresses or replicas):
@@ -121,7 +122,7 @@ class HouseBuilder {
   }
 }
 
-function federation(b: HouseBuilder, r: () => number) {
+function federation(b: HouseBuilder, r: () => number): Look {
   const { w, d } = STYLE_SIZE.federation, H = 3.2, plinth = 0.45
   const brick = pick(r, PALETTE.brick), tile = pick(r, PALETTE.tile), trim = pick(r, PALETTE.trim.slice(0, 2))
   const bayW = 4.6, bayOut = 1.6, bayX = (r() < 0.5 ? -1 : 1) * (w / 2 - bayW / 2)
@@ -142,9 +143,10 @@ function federation(b: HouseBuilder, r: () => number) {
   b.box('wall', w / 2 - 2.2, H + plinth + 2.6, -1.5, 0.7, 2.4, 0.9, brick, PAT.brick)                                  // chimney
   b.box('trim', 0, 0.45, d / 2 + 4.2, w * 0.9, 0.9, 0.25, brick)                                                       // low brick front fence
   for (const sx of [-1, 1]) b.sideWindow(sx * w / 2, 1.95, 1.5, 1.0, 1.5, trim, sx as 1 | -1)
+  return { wall: brick, roof: tile }
 }
 
-function weatherboard(b: HouseBuilder, r: () => number) {
+function weatherboard(b: HouseBuilder, r: () => number): Look {
   const { w, d } = STYLE_SIZE.weatherboard, stumps = 0.55, H = 2.9
   const board = pick(r, PALETTE.board), iron = pick(r, PALETTE.iron), trim = pick(r, PALETTE.trim)
   const hip = r() < 0.35
@@ -164,9 +166,10 @@ function weatherboard(b: HouseBuilder, r: () => number) {
   for (let x = -w / 2; x <= w / 2; x += 0.16) if (Math.abs(x) > 0.8) b.box('trim', x, 0.45, d / 2 + 3.6, 0.07, 0.9, 0.03, '#f6f3ea') // pickets (gap = gateway)
   for (const sx of [-1, 1]) b.box('trim', sx * (w / 4 + 0.4), 0.62, d / 2 + 3.6, w / 2 - 0.8, 0.06, 0.04, '#f6f3ea') // rails either side of the gate
   for (const sx of [-1, 1]) b.sideWindow(sx * w / 2, stumps + 1.5, 0, 1.0, 1.4, '#f6f3ea', sx as 1 | -1)
+  return { wall: board, roof: iron }
 }
 
-function terrace(b: HouseBuilder, r: () => number) {
+function terrace(b: HouseBuilder, r: () => number): Look {
   const { w, d } = STYLE_SIZE.terrace, H = 6.6
   const brickHouse = r() < 0.4
   const wallHex = brickHouse ? pick(r, PALETTE.brick) : pick(r, PALETTE.render), wallPat = brickHouse ? PAT.brick : PAT.plain
@@ -175,7 +178,8 @@ function terrace(b: HouseBuilder, r: () => number) {
   b.box('wall', 0, H + 0.6, d / 2 - 0.1, w, 1.2, 0.25, wallHex, wallPat)                                               // parapet
   b.box('trim', 0, H + 0.05, d / 2 + 0.08, w + 0.1, 0.22, 0.2, '#efe9da'); b.box('trim', 0, H + 1.25, d / 2 - 0.05, w + 0.1, 0.12, 0.35, '#efe9da') // cornices
   if (r() < 0.6) b.box('trim', 0, H + 1.55, d / 2 - 0.1, 1.4, 0.5, 0.2, '#efe9da')                                     // pediment
-  b.skillion(0, w, d / 2 - 0.3, -d / 2, H + 0.4, H + 0.9, pick(r, PALETTE.iron), PAT.iron)
+  const roofHex = pick(r, PALETTE.iron)
+  b.skillion(0, w, d / 2 - 0.3, -d / 2, H + 0.4, H + 0.9, roofHex, PAT.iron)
   for (const sx of [-1, 1]) b.box('wall', sx * (w / 2 + 0.15), H / 2 + 0.5, d / 2 + 0.9, 0.3, H + 1, 2.0, wallHex, wallPat) // party-wall wings
   // ground verandah + upper balcony with iron lace
   b.box('trim', 0, 0.2, d / 2 + 0.9, w, 0.1, 1.8, '#8d8273')
@@ -187,14 +191,20 @@ function terrace(b: HouseBuilder, r: () => number) {
   for (const sx of [-1, 1]) for (const y of [1.65, 4.9]) b.box('trim', sx * (w / 2 - 0.12), y, d / 2 + 1.78, 0.1, y < 3 ? 3.1 : 2.6, 0.1, lace)
   b.box('trim', -w / 2 + 1.1, 1.15, d / 2 + 0.02, 0.95, 2.3, 0.08, trim === '#f6f3ea' ? '#2f4a3a' : trim)              // door
   b.window(1.0, 1.6, d / 2, 1.5, 1.9, '#f6f3ea'); b.window(-0.9, 4.8, d / 2, 0.9, 2.0, '#f6f3ea'); b.window(1.0, 4.8, d / 2, 0.9, 2.0, '#f6f3ea')
+  return { wall: wallHex, roof: roofHex }
 }
 
-function lowMassing(L: Bucket, M: THREE.Matrix4, style: HouseStyle, r: () => number) {
+/** colours a house actually got, so its low LOD keeps them (otherwise every house changes colour at the switch) */
+interface Look { wall: string; roof: string }
+// mean shading of the near level the flat low level must reproduce: windows, trims, verandah shade and the shader
+// patterns darken the facade on average (measured against the near level in test-sydney-lifecycle)
+const LOW_SHADE = { wall: 0.9, roof: 0.94 }
+const shade = (hex: string, k: number) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString()
+
+function lowMassing(L: Bucket, M: THREE.Matrix4, style: HouseStyle, look: Look) {
   const { w, d } = STYLE_SIZE[style]
   const hgt = style === 'terrace' ? 7.8 : style === 'federation' ? 3.65 : 3.45
-  const wall = style === 'federation' ? PALETTE.brick[0] : style === 'weatherboard' ? PALETTE.board[0] : PALETTE.render[0]
-  const roofHex = style === 'federation' ? PALETTE.tile[0] : PALETTE.iron[0]
-  void r
+  const wall = shade(look.wall, LOW_SHADE.wall), roofHex = shade(look.roof, LOW_SHADE.roof)
   L.push(attrs(new THREE.BoxGeometry(w, hgt, d).translate(0, hgt / 2, 0), wall, 0).applyMatrix4(M))
   if (style !== 'terrace') {
     const rh = style === 'federation' ? 3.6 : 2.6, W = w / 2 + 0.5, D = d / 2 + 0.5
@@ -265,10 +275,8 @@ export function buildHouses(o: HouseOptions, mats: HouseMaterials = houseMateria
     const style = lot.style ?? STYLES[Math.floor(r() * 3) % 3]
     const M = new THREE.Matrix4().compose(new THREE.Vector3(lot.x, 0, lot.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), lot.yaw ?? 0), new THREE.Vector3(1, 1, 1))
     const hb = new HouseBuilder(B, M)
-    if (style === 'federation') federation(hb, r)
-    else if (style === 'weatherboard') weatherboard(hb, r)
-    else terrace(hb, r)
-    lowMassing(B.low, M, style, r)
+    const look = style === 'federation' ? federation(hb, r) : style === 'weatherboard' ? weatherboard(hb, r) : terrace(hb, r)
+    lowMassing(B.low, M, style, look)
     meta.push({ style, seed, matrix: M })
   })
   const cast = o.castShadow ?? true
@@ -284,7 +292,7 @@ export function buildHouses(o: HouseOptions, mats: HouseMaterials = houseMateria
   let radius = 0; for (const l of o.lots) radius = Math.max(radius, Math.hypot(l.x - centre.x, l.z - centre.z))
   const lod = new THREE.LOD(); lod.name = 'houses-lod'; lod.position.copy(centre)
   high.position.copy(centre).negate(); low.position.copy(centre).negate()
-  lod.addLevel(high, 0); lod.addLevel(low, (o.lodDistance ?? 140) + radius)
+  lod.addLevel(high, 0); lod.addLevel(low, (o.lodDistance ?? 140) + radius, LOD_HYSTERESIS)
   return { lod, high, low, meta }
 }
 
@@ -315,4 +323,10 @@ export function houseStats(o: THREE.Object3D) {
   return { drawCalls, triangles }
 }
 
-export function disposeHouses(o: THREE.Object3D) { o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) m.geometry.dispose() }) }
+export function disposeHouses(o: THREE.Object3D, mats?: HouseMaterials) { return releaseTree(o, mats ? Object.values(mats) : []) }
+
+/** Build with its own materials; `dispose()` frees everything (used by the component and the lifecycle test). */
+export function createHouses(o: HouseOptions) {
+  const mats = houseMaterials(), h = buildHouses(o, mats)
+  return { ...h, object: h.lod, mats, dispose: () => disposeHouses(h.lod, mats) }
+}

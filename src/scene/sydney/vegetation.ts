@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
  * Australian coastal vegetation with per-instance distance LOD and a gentle wind sway.
@@ -105,7 +106,7 @@ export function farGeometry(s: Species) {
   }
   else if (s === 'norfolk') { parts.push(paint(new THREE.CylinderGeometry(0.1, 0.35, 6, 4).translate(0, 3, 0), '#6b5446')); parts.push(paint(new THREE.ConeGeometry(3.3, 16, 6, 1).translate(0, 13.5, 0), '#2f5a40', 0.05, r)) }
   else if (s === 'palm') { parts.push(paint(new THREE.CylinderGeometry(0.45, 0.55, 8, 4).translate(0, 4, 0), '#8a7660')); parts.push(paint(new THREE.ConeGeometry(4.2, 1.8, 6, 1).rotateX(Math.PI).translate(0, 8.6, 0), '#4c7a45')) }
-  else parts.push(paint(new THREE.OctahedronGeometry(0.9, 0).scale(1, 0.6, 1).translate(0, 0.5, 0), '#5f7b4e'))
+  else parts.push(paint(new THREE.OctahedronGeometry(1.15, 0).scale(1, 0.55, 1).translate(0, 0.55, 0), '#7a8a4a'))   // leaf + bloom average, near-level footprint
   return mergeGeometries(parts)!
 }
 
@@ -228,4 +229,10 @@ export function plantsAlong(curve: THREE.Curve<THREE.Vector3>, o: { offset: numb
   return out
 }
 
-export function disposeVegetation(g: THREE.Object3D) { g.traverse((x) => { const m = x as THREE.InstancedMesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); if (m.isInstancedMesh) m.dispose() } }) }
+export function disposeVegetation(g: THREE.Object3D) { return releaseTree(g) }
+
+/** Build (owns its materials); `dispose()` frees everything (used by the component and the lifecycle test). */
+export function createVegetation(o: VegOptions) {
+  const veg = buildVegetation(o)
+  return { ...veg, object: veg.group, dispose: () => disposeVegetation(veg.group) }
+}
