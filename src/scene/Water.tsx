@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { animClock } from './animClock'
 import * as THREE from 'three'
 import { SUN_COLOR, SUN_DIR } from './materials'
 import { skyUniforms } from './Sky'
@@ -60,7 +61,8 @@ export default function Water({ position, size }: { position: [number, number, n
     }]),
     vertexShader: vert, fragmentShader: frag,
   }), [])
-  // reduced motion: a still surface (fixed phase); otherwise time-driven, so it flows even while the bike is stopped
-  useFrame((s) => { mat.uniforms.uTime.value = useUi.getState().reduced ? 7 : s.clock.elapsedTime })
+  // reduced motion: a still surface (fixed phase); otherwise time-driven, so it flows even while the bike is stopped.
+  // animClock, not the wall clock: no jump in the waves after a background tab / back-forward cache
+  useFrame(() => { mat.uniforms.uTime.value = useUi.getState().reduced ? 7 : animClock.t })
   return <mesh position={position} rotation={[-Math.PI / 2, 0, 0]} material={mat}><planeGeometry args={size} /></mesh>
 }

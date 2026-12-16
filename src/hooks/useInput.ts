@@ -13,6 +13,9 @@ const KEY_DV = 0.02 * SPEED_SCALE
 export const FLICK = { window: 80, k: 0.07, capPx: 260, feedMs: 300 } // k: s (px/s → px), cap in px of drag-equivalent
 // feedMs: the boost is fed in over this time instead of at once. A fast swipe already has the bike at V_MAX (Rig clamps
 // velocity and drops excess impulse), so a one-shot boost would be clipped away; feeding it keeps top speed for longer.
+/** pure: feed time after a frame of `dtMs` — at most 50 ms per frame, so a background tab / bfcache pause in the middle
+ *  of a flick continues the feed instead of dumping the rest at once (where the speed cap would throw it away) */
+export const feedElapsed = (elapsed: number, dtMs: number) => elapsed + Math.min(Math.max(dtMs, 0), 50)
 export interface TouchSample { t: number; y: number }
 /** pure: extra drag-equivalent px for a release at `now` (positive = forward / swipe up). 0 under Reduced Motion. */
 export function flickPx(samples: TouchSample[], now: number, reduced: boolean) {
@@ -64,11 +67,12 @@ export function useInput(enabled: boolean) {
     const stopFeed = () => { if (raf) cancelAnimationFrame(raf); raf = 0 }
     const feed = (total: number) => {
       stopFeed()
-      let done = 0, last = performance.now(); const t0 = last
+      let done = 0, elapsed = 0, last = performance.now()
       const step = (now: number) => {
         if (journey.fast) { raf = 0; return } // a Skip / chapter jump took over
-        const k = Math.min(1, (now - t0) / FLICK.feedMs), want = total * k
-        if (now > last) { journey.impulse += want - done; done = want; last = now }
+        elapsed = feedElapsed(elapsed, now - last); last = now
+        const k = Math.min(1, elapsed / FLICK.feedMs), want = total * k
+        journey.impulse += want - done; done = want
         raf = k < 1 ? requestAnimationFrame(step) : 0
       }
       raf = requestAnimationFrame(step)

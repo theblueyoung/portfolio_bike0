@@ -12,6 +12,7 @@ import { facadeUniforms, groundMaterial, SUN_DIR } from './materials'
 import { snapShadowCentre } from './shadowSnap'
 const _snap = new THREE.Vector3()
 import { INTRO } from '../config/intro'
+import { animClock, stepClock } from './animClock'
 
 /** Intro blend (1 = opening shot, 0 = ride camera), tweened by GSAP on Start. */
 export const intro = { mix: 1 }
@@ -46,6 +47,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
 
   useFrame((state, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
+    animClock.t = stepClock(animClock.t, dtRaw) // first useFrame (priority -1): the shared animation time for this frame
     const { reduced } = useUi.getState()
     const vmax = reduced ? V_MAX * 0.6 : V_MAX
 
@@ -111,7 +113,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
 
     // orbit around the bike: angle 0 = directly behind, (180° - frontAngle) = front-45°
     const orbit = INTRO.side * (Math.PI - (INTRO.frontAngleDeg * Math.PI) / 180) * m
-    const idle = !started && !reduced ? Math.sin(performance.now() / 2600) * INTRO.drift : 0 // slow sway on the intro screen
+    const idle = !started && !reduced ? Math.sin(animClock.t / 2.6) * INTRO.drift : 0 // slow sway on the intro screen (no jump after a background tab)
     s.pos.copy(s.st).multiplyScalar(-s.dist).applyAxisAngle(UP, orbit + idle).add(s.p).addScaledVector(UP, s.height)
     s.pos.sub(s.p).multiplyScalar(1 / (1 + (RIDE_ZOOM - 1) * (1 - m))).add(s.p) // rear-follow: rider ~20 % larger on screen (blends out for the intro face shot)
     s.look.copy(s.p).addScaledVector(s.st, lerp(6.5, INTRO.lookAhead)).addScaledVector(UP, lerp(env.look, INTRO.lookY)) // ride: bike sits below centre

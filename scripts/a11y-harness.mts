@@ -22,7 +22,7 @@ const loadPlaywright = (): PW | null => { try { return require('playwright') } c
 const up = async () => { try { return (await fetch(BASE)).ok } catch { return false } }
 
 /** Run `fn` with a Chromium browser against the preview. Starts/stops the preview only if it wasn't already running. */
-export async function withBrowser(fn: (browser: PW) => Promise<void>) {
+export async function withBrowser(fn: (browser: PW) => Promise<void>, launch: { channel?: string; args?: string[]; ignoreDefaultArgs?: string[] } = {}) {
   const pw = loadPlaywright()
   if (!pw) { console.log('SKIP  browser checks: playwright is not installed (npm i -D playwright && npx playwright install chromium)'); return }
   let server: ChildProcess | null = null
@@ -31,7 +31,7 @@ export async function withBrowser(fn: (browser: PW) => Promise<void>) {
     server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true })
     for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250))
   }
-  const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const browser = await pw.chromium.launch({ ...launch, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(launch.args ?? [])] })
   try { await fn(browser) } finally {
     await browser.close()
     if (server?.pid) { try { process.kill(-server.pid) } catch { /* already gone */ } }
