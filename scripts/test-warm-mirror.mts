@@ -85,7 +85,34 @@ await withBrowser(async (browser) => {
     ok(await r.page.evaluate(mirrorShown), `mirror after restore: shown again`)
     ok(r.errs.length === 0, `mirror: no page errors ${r.errs.join(' | ')}`)
     await r.ctx.close()
-  }  // ---------- mirror that reflects only one layer (the app sets its reflection camera's layers): fewer variants to warm,
+  }
+  // ---------- mirror work waits while the user is busy (PM-0734): wheel input every 250 ms for 3 s right after the mirror
+  //            shows up → no mirror pass, the mirror stays hidden; once input stops it is warmed and shown
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    const page = await ctx.newPage()
+    const errs: string[] = []; page.on('pageerror', (e: Error) => errs.push(e.message))
+    await page.addInitScript(MONITOR)
+    await page.goto(BASE + '?debug')
+    await page.waitForFunction('!!window.__gl && !document.querySelector(".loading") && window.__warm.stats.done', null, { timeout: 180000, polling: 200 })
+    await page.evaluate(`document.querySelector('.cta').click()`)
+    await page.waitForTimeout(1500)
+    await page.mouse.move(640, 360)
+    await page.mouse.wheel(0, 50)
+    await page.evaluate(ADD_MIRROR(true))
+    const v0 = await page.evaluate('window.__warm.stats.variantPending'), pm0 = await page.evaluate('window.__warm.stats.passMs')
+    for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, i % 2 ? 60 : -60); await page.waitForTimeout(250) }
+    const busy = await page.evaluate(`({ v: window.__warm.stats.variantPending, done: window.__warm.stats.done, shown: ${mirrorShown} })`)
+    ok(v0 > 0 && busy.v === v0 && !busy.done && !busy.shown, `busy: no mirror work during input (variant queue ${v0} → ${busy.v}, mirror hidden ${!busy.shown})`)
+    await page.evaluate(`window.__mon.frames.length = 0`)
+    await page.waitForFunction(`window.__warm.stats.done && ${mirrorShown}`, null, { timeout: 180000, polling: 200 })
+    const w = sumWork(await page.evaluate('window.__mon.frames'))
+    const pm1 = await page.evaluate('window.__warm.stats.passMs')
+    ok(w.p + w.t + w.g === 0, `busy → idle: mirror warmed and shown without compile / upload in a normal frame (${fmtWork(w)}, warm passes ${(pm1 - pm0).toFixed(0)} ms)`)
+    ok(errs.length === 0, `busy: no page errors ${errs.join(' | ')}`)
+    await ctx.close()
+  }
+  // ---------- mirror that reflects only one layer (the app sets its reflection camera's layers): fewer variants to warm,
   //            a cheaper mirror every frame
   {
     const r = await run(browser, true, 5)

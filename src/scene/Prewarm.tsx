@@ -25,6 +25,7 @@ export default function Prewarm({ onDone }: { onDone: () => void }) {
       const b = Number(new URLSearchParams(location.search).get('warmBudget')) // debug knob: slow the warm-up down for tests
       if (b > 0) warmup.fixedCap = b
       if (new URLSearchParams(location.search).get('warmBoost') === '0') warmup.boost = false // debug: no jump boost
+      warmup.watchMisses() // debug: __warm.misses = programs linked on a visible frame, with their key difference
     }
     // context lost → restored (GPU reset, driver update, too many contexts…): three rebuilds its state on its own listener
     // (registered first, so it has run by now), but every program / buffer / texture is gone — warm everything again
@@ -33,7 +34,13 @@ export default function Prewarm({ onDone }: { onDone: () => void }) {
     const restored = () => { warmup.lost = false; warmup.reset() }
     canvas.addEventListener('webglcontextlost', lost)
     canvas.addEventListener('webglcontextrestored', restored)
-    return () => { canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', restored) }
+    // input → the mirror's heavy warm-up passes wait for the next idle moment (or a jump)
+    const input = () => warmup.noteInput(), evs = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const
+    for (const e of evs) window.addEventListener(e, input, { passive: true, capture: true })
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', restored)
+      for (const e of evs) window.removeEventListener(e, input, { capture: true })
+    }
   }, [gl, scene, camera])
   useFrame(() => warmup.ungate(), -3) // before everyone else: units left out of the last frame are back
   useFrame((_, dt) => { // after the other frame callbacks (Rig, Jet…), right before R3F's own render of this frame
