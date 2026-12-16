@@ -114,10 +114,10 @@ float pH = 0.0; float pR = -1.0;
   float along = (abs(vNormal.x) > abs(vNormal.z) ? vTP.z : vTP.x) * 4.2 + floor(row) * 0.5; // staggered barrel joints
   float joint = smoothstep(0.0, 0.08, abs(fract(along) - 0.5) * 2.0);
   float tone = fract(sin(dot(floor(vec2(along, row)), vec2(12.9898, 78.233))) * 43758.5453);
-  float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along)));          // fade to the mean when a course spans < ~3 px (moiré)
+  float fw = max(fwidth(row), fwidth(along)); float aa = 1.0 - smoothstep(0.25, 0.6, fw); float bf = 1.0 - smoothstep(0.08, 0.2, fw);          // fade to the mean when a course spans < ~3 px (moiré)
   diffuseColor.rgb *= mix(0.86, mix(0.72, 1.0, course) * mix(0.82, 1.0, joint) * (0.92 + tone * 0.14), aa);
   float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vTP.y));
-  pH = (course * 0.008 + joint * 0.004) * aa * dist;                           // tile lips + barrel joints
+  pH = (course * 0.008 + joint * 0.004) * bf * dist;                           // tile lips + barrel joints
   pR = 0.7 + 0.12 * tone + 0.1 * (1.0 - course);
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + PBR_ROUGHNESS)

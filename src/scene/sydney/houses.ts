@@ -274,32 +274,32 @@ float pH = 0.0; float pR = -1.0;
     float col = fract(along / 0.45 + floor(row) * 0.5);
     float mortar = max(1.0 - smoothstep(0.0, 0.08, min(rr, 1.0 - rr)), 1.0 - smoothstep(0.0, 0.03, min(col, 1.0 - col)));
     float tone = fract(sin(dot(floor(vec2(along / 0.45 + floor(row) * 0.5, row)), vec2(12.99, 78.23))) * 43758.55);
-    float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along / 0.45)));   // fade to the mean when a course spans < ~3 px (moiré)
+    float fw = max(fwidth(row), fwidth(along / 0.45)); float aa = 1.0 - smoothstep(0.25, 0.6, fw); float bf = 1.0 - smoothstep(0.08, 0.2, fw);   // fade to the mean when a course spans < ~3 px (moiré)
     diffuseColor.rgb *= mix(0.98, 0.9 + tone * 0.16, aa);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), mix(0.12, mortar * 0.55, aa));
     diffuseColor.rgb *= 0.94 + 0.12 * grain;                                   // fired-clay mottling
-    pH = (-mortar * 0.008 + grain * 0.0015) * aa * dist;                         // recessed joints
+    pH = (-mortar * 0.008 + grain * 0.0015) * bf * dist;                         // recessed joints
     pR = mix(0.82 + 0.1 * grain, 0.95, mortar);
   } else if (p == 2.0) {     // weatherboards: 0.2 m boards, shadow under each lap
-    float b = fract(vHP.y / 0.2); float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(vHP.y / 0.2));
+    float b = fract(vHP.y / 0.2); float fw = fwidth(vHP.y / 0.2); float aa = 1.0 - smoothstep(0.25, 0.6, fw); float bf = 1.0 - smoothstep(0.08, 0.2, fw);
     diffuseColor.rgb *= mix(0.975, 0.86 + 0.14 * smoothstep(0.0, 0.25, b), aa);
-    pH = ((1.0 - b) * 0.012 + grain * 0.0006) * aa * dist;                       // each board laps over the one below
+    pH = ((1.0 - b) * 0.012 + grain * 0.0006) * bf * dist;                       // each board laps over the one below
     pR = 0.55 + 0.15 * grain;                                                   // satin paint
   } else if (p == 3.0) {     // terracotta tiles: courses + staggered barrels
     float row = vHP.y * 3.4; float fr = fract(row);
     float joint = smoothstep(0.0, 0.1, abs(fract(along * 4.0 + floor(row) * 0.5) - 0.5) * 2.0);
-    float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along * 4.0)));
+    float fw = max(fwidth(row), fwidth(along * 4.0)); float aa = 1.0 - smoothstep(0.25, 0.6, fw); float bf = 1.0 - smoothstep(0.08, 0.2, fw);
     diffuseColor.rgb *= mix(0.93, mix(0.74, 1.0, smoothstep(0.0, 0.2, fr)) * mix(0.84, 1.0, joint), aa);
     float barrel = sin(fract(along * 4.0 + floor(row) * 0.5) * 3.14159);
-    diffuseColor.rgb *= 0.92 + 0.14 * pbrNoise(vec3(floor(along * 4.0 + floor(row) * 0.5), floor(row), 3.0)); // tile-to-tile tone
-    pH = (barrel * 0.012 + (1.0 - fr) * 0.008) * aa * dist;                       // barrels + course overlap
+    diffuseColor.rgb *= mix(0.99, 0.92 + 0.14 * pbrNoise(vec3(floor(along * 4.0 + floor(row) * 0.5), floor(row), 3.0)), aa); // tile-to-tile tone (faded with the pattern)
+    pH = (barrel * 0.012 + (1.0 - fr) * 0.008) * bf * dist;                       // barrels + course overlap
     pR = 0.62 + 0.12 * grain;
   } else if (p == 4.0) {     // corrugated iron: ribs running down the slope
-    float rib = 0.5 + 0.5 * sin(along * 6.2831 / 0.19); float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(along / 0.19));
+    float rib = 0.5 + 0.5 * sin(along * 6.2831 / 0.19); float fw = fwidth(along / 0.19); float aa = 1.0 - smoothstep(0.25, 0.6, fw); float bf = 1.0 - smoothstep(0.08, 0.2, fw);
     diffuseColor.rgb *= mix(0.94, 0.86 + 0.16 * rib, aa);
     float rust = smoothstep(0.62, 0.8, pbrFbm(vHP * 1.3));                     // weathered patches
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.84, 0.78), rust * 0.6);
-    pH = rib * 0.014 * aa * dist;
+    pH = rib * 0.014 * bf * dist;
     pR = mix(0.38, 0.7, rust) + 0.08 * grain;
   } else {                   // smooth render / painted trim: fine stucco grain
     pH = grain * 0.0012 * dist; pR = 0.78 + 0.1 * grain;

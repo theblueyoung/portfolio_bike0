@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PBR_COMMON } from './pbr'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { releaseTree, LOD_HYSTERESIS } from './release'
 
@@ -193,9 +194,42 @@ function lensGeometry() {
   return new THREE.BoxGeometry(0.6, 0.02, 0.22).translate(LIGHT.arm + 0.32, LIGHT.height - 0.25 + Math.sin(THREE.MathUtils.degToRad(6)) * LIGHT.arm - 0.065, 0)
 }
 
+/**
+ * Worn road paint: tyre-scuffed gaps (discarded fragments, so the real road shows through), grime and roughness
+ * variation, on up-facing faces only. Far away the gaps fade to an equivalent darkening, so no sparkle.
+ */
+function wearPaint(m: THREE.MeshStandardMaterial, key: string) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying float vWU;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec4 wLP = vec4(transformed, 1.0); vec3 wN = objectNormal;
+#ifdef USE_INSTANCING
+wLP = instanceMatrix * wLP; wN = mat3(instanceMatrix) * wN;
+#endif
+vWP = (modelMatrix * wLP).xyz; vWU = normalize(mat3(modelMatrix) * wN).y;`)
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying float vWU;\n' + PBR_COMMON)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float pR = -1.0;
+if (vWU > 0.5) {
+  float n = pbrFbm(vWP * vec3(2.2, 1.0, 2.2)), sp = pbrNoise(vWP * 38.0);
+  float fw = fwidth(vWP.x + vWP.z);
+  float nearS = 1.0 - smoothstep(0.05, 0.12, fw), nearP = 1.0 - smoothstep(0.01, 0.025, fw);   // scuffs ~0.4 m, pits ~3 cm
+  float gap = max(smoothstep(0.26, 0.2, n) * nearS, step(0.9, sp) * nearP);
+  if (gap > 0.5) discard;
+  diffuseColor.rgb *= (0.86 + 0.12 * n) * (1.0 - 0.12 * (1.0 - nearS));   // grime; far = mean coverage loss
+  pR = 0.7 + 0.2 * n;
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (pR >= 0.0) roughnessFactor = pR;')
+  }
+  m.customProgramCacheKey = () => key
+  return m
+}
+
 export function streetMaterials() {
-  const mark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
-  const white = new THREE.MeshStandardMaterial({ color: COL.white, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })
+  const mark = wearPaint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'street-mark-worn')
+  const white = wearPaint(new THREE.MeshStandardMaterial({ color: COL.white, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }), 'street-white-worn')
   const steel = new THREE.MeshStandardMaterial({ color: '#9aa1a6', metalness: 0.6, roughness: 0.45 })
   const lens = new THREE.MeshStandardMaterial({ color: '#fff4de', emissive: new THREE.Color('#ffe7bf'), emissiveIntensity: 1.3, roughness: 0.3 })
   return { mark, white, steel, lens }
