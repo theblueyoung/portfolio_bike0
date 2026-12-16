@@ -5,7 +5,7 @@ import { useUi } from '../store/journey'
 
 export default function Loading() {
   const { t } = useTranslation('system')
-  const ready = useUi((u) => u.ready)
+  const ready = useUi((u) => u.warm) // not just the canvas: wait for the prewarm (no shader compile / upload stall after it lifts)
   const { progress } = useProgress()
   const [gone, setGone] = useState(false)
   useEffect(() => { if (ready) { const id = setTimeout(() => setGone(true), 600); return () => clearTimeout(id) } }, [ready])

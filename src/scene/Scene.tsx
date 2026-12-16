@@ -8,12 +8,14 @@ import Jet from './Jet'
 import { SUN_COLOR } from './materials'
 import Rider from './rider/Rider'
 import Rig from './Rig'
+import Prewarm from './Prewarm'
 import { useUi } from '../store/journey'
 import { QUALITY } from '../config/quality'
 
 export default function Scene() {
   const sun = useRef<THREE.DirectionalLight>(null)
   const setReady = useUi((u) => u.setReady)
+  const setWarm = useUi((u) => u.setWarm)
   return (
     <Canvas
       shadows="percentage"
@@ -29,7 +31,7 @@ export default function Scene() {
       <directionalLight ref={sun} intensity={2.7} color={SUN_COLOR} castShadow shadow-mapSize={[QUALITY.shadowMap, QUALITY.shadowMap]} shadow-bias={-0.0004} shadow-normalBias={0.04}
         shadow-camera-left={-50} shadow-camera-right={50} shadow-camera-top={50} shadow-camera-bottom={-50} shadow-camera-near={1} shadow-camera-far={220} />
       <directionalLight position={[30, 26, 90]} intensity={0.75} color="#ffe0bd" />
-      <Suspense fallback={null}><World /><Rider /></Suspense>
+      <Suspense fallback={null}><World /><Rider /><Prewarm onDone={setWarm} /></Suspense> {/* the loading screen lifts only once the whole journey is compiled + uploaded */}
       <Rig sun={sun} />
     </Canvas>
   )

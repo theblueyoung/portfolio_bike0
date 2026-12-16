@@ -7,6 +7,7 @@ export const journey = { target: 0, current: 0, fast: false, velocity: 0, impuls
 interface UiState {
   started: boolean
   ready: boolean
+  warm: boolean // every chapter's shaders/buffers are on the GPU (scene/prewarm.ts): the loading screen waits for this
   chapter: number
   reduced: boolean
   scrolled: boolean
@@ -14,6 +15,7 @@ interface UiState {
   setMenuOpen: (v: boolean) => void
   setStarted: (v: boolean) => void
   setReady: () => void
+  setWarm: () => void
   setChapter: (i: number) => void
   setScrolled: () => void
 }
@@ -21,6 +23,7 @@ interface UiState {
 export const useUi = create<UiState>((set) => ({
   started: false,
   ready: false,
+  warm: false,
   chapter: 0,
   reduced: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   scrolled: false,
@@ -28,6 +31,7 @@ export const useUi = create<UiState>((set) => ({
   setMenuOpen: (menuOpen) => set({ menuOpen }),
   setStarted: (started) => set({ started }),
   setReady: () => set({ ready: true }),
+  setWarm: () => set({ warm: true }),
   setChapter: (chapter) => set({ chapter }),
   setScrolled: () => set({ scrolled: true }),
 }))
