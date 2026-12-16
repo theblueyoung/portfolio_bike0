@@ -1,6 +1,6 @@
 // Node test: beach promenade (structure, railing, stairs, LOD). Run: npx tsx scripts/test-promenade.mts
 import * as THREE from 'three'
-import { buildPromenade, PROMENADE_BUDGET, STEP, RAIL } from '../src/scene/sydney/promenade.ts'
+import { buildPromenade, PROMENADE_BUDGET, STEP, RAIL } from '../src/scene/sydney/promenade.build.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

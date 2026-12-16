@@ -1,11 +1,11 @@
-import { useMemo, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { pointAt, tangentAt, rightOf, yawOf, tAtZ } from './path'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { Suspense } from 'react'
 import { LANDMARKS } from '../config/models'
 import { Safe } from './rider/Glb'
+import { warmup } from './warmup'
 
 /**
  * Procedural placeholder landmarks per chapter (primitive geometry, shared materials).
@@ -32,16 +32,23 @@ function At({ z, off = 0, children }: { z: number; off?: number; children: React
 }
 
 /** Landmark GLB slot: renders the GLB when configured (falls back to the procedural placeholder on null / load error). */
-function LmGlb({ path, scale = 1 }: { path: string; scale?: number }) {
+function LmGlb({ path, scale = 1, onReady }: { path: string; scale?: number; onReady: () => void }) {
   const { scene } = useGLTF(import.meta.env.BASE_URL + path)
   const obj = useMemo(() => { const c = cloneSkinned(scene); c.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true } }); return c }, [scene])
-  return <primitive object={obj} scale={scale} />
+  // a GLB can arrive after the loading screen (slow network), even while its chapter is on screen: it stays hidden (and
+  // the placeholder stays) until the warm-up has compiled + uploaded it, so its first visible frame doesn't stall (PM-WARM-R)
+  const [ready, setReady] = useState(false)
+  useEffect(() => { let alive = true; warmup.request(obj).then(() => { if (alive) { setReady(true); onReady() } }); return () => { alive = false } }, [obj, onReady])
+  return <primitive object={obj} scale={scale} visible={ready} />
 }
 for (const c of Object.values(LANDMARKS)) if (c) useGLTF.preload(import.meta.env.BASE_URL + c.path) // start fetching all landmark GLBs at load
 function Slot({ k, children }: { k: keyof typeof LANDMARKS; children: ReactNode }) {
   const cfg = LANDMARKS[k]
+  // the placeholder keeps its place in the tree until the GLB is warm: no remount (= fresh, cold geometry) on arrival
+  const [ready, setReady] = useState(false)
+  const onReady = useCallback(() => setReady(true), [])
   if (!cfg) return <>{children}</>
-  return <Safe fallback={<>{children}</>}><Suspense fallback={<>{children}</>}><LmGlb path={cfg.path} scale={cfg.scale} /></Suspense></Safe>
+  return <>{!ready && children}<Safe fallback={null}><Suspense fallback={null}><LmGlb path={cfg.path} scale={cfg.scale} onReady={onReady} /></Suspense></Safe></>
 }
 
 // local axes: +x = right of travel, -z = forward

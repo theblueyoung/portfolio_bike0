@@ -1,7 +1,7 @@
 // Node test: Australian vegetation (geometry budgets, heights, LOD partition with hysteresis, scatter rules).
 // Run: npx tsx scripts/test-vegetation.mts
 import * as THREE from 'three'
-import { buildVegetation, nearGeometry, farGeometry, scatter, SPECIES, VEG_BUDGET, HEIGHT } from '../src/scene/sydney/vegetation.ts'
+import { buildVegetation, nearGeometry, farGeometry, scatter, SPECIES, VEG_BUDGET, HEIGHT } from '../src/scene/sydney/vegetation.build.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

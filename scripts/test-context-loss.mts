@@ -59,6 +59,8 @@ await withBrowser(async (browser) => {
     await page.evaluate(`(() => { const j = window.__journey; j.target = ${at}; j.fast = true })()`)
     await page.waitForFunction('!window.__journey.fast', null, { timeout: 120000, polling: 200 })
     await page.waitForTimeout(2500)
+    await page.waitForFunction('window.__warm.stats.done', null, { timeout: 120000, polling: 200 })
+    const gen0 = await page.evaluate('window.__warm.generation')
     const before = await page.evaluate(STATE)
     const a = await page.evaluate(CAPTURE('a')); await page.waitForTimeout(200); await page.evaluate(CAPTURE('b'))
     const control = await page.evaluate(DIFF('a', 'b'))
@@ -69,7 +71,8 @@ await withBrowser(async (browser) => {
     await page.evaluate('window.__gl.forceContextRestore()')
     await page.waitForFunction('!window.__gl.getContext().isContextLost()', null, { timeout: 10000 })
     const c = await page.evaluate(CAPTURE('c')) // first frame after the restore
-    await page.waitForTimeout(1500)
+    await page.waitForFunction(`window.__warm.generation > ${gen0} && window.__warm.stats.done`, null, { timeout: 120000, polling: 200 }) // re-warmed (progressively)
+    await page.waitForTimeout(500)
     const d = await page.evaluate(CAPTURE('d'))
     const after = await page.evaluate(STATE)
     const loop = await page.evaluate(COUNT)

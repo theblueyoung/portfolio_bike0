@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { createPromenade, type PromenadeOptions } from './promenade'
+import { createPromenade, type PromenadeOptions } from './promenade.build'
 
 /** Standalone beach promenade (sea wall, walk, railing, stairs to the sand). Not wired into the app. Unmount frees all GPU resources. */
 export default function Promenade(opts: PromenadeOptions) {

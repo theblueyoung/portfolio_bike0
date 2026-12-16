@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useUi } from '../../store/journey'
-import { createVegetation, type VegOptions } from './vegetation'
+import { createVegetation, type VegOptions } from './vegetation.build'
 
 /**
  * Standalone Australian vegetation (gum, Norfolk pine, palm, shrub) with per-instance distance LOD and wind sway.

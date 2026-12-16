@@ -1,5 +1,5 @@
 import type { LifesavingOptions } from './lifesaving'
-import type { Plant } from './vegetation'
+import type { Plant } from './vegetation.build'
 
 /**
  * Placement example for a Sydney surf beach (local coordinates, metres). The pavilion stands on a terrace at promenade

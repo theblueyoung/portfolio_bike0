@@ -7,12 +7,12 @@ import * as THREE from 'three'
 import { createPavilion } from '../src/scene/sydney/pavilion.ts'
 import { createLifesaving } from '../src/scene/sydney/lifesaving.ts'
 import { createStreet } from '../src/scene/sydney/street.ts'
-import { createHouses } from '../src/scene/sydney/houses.ts'
-import { createPromenade } from '../src/scene/sydney/promenade.ts'
-import { createVegetation, nearGeometry, farGeometry, SPECIES } from '../src/scene/sydney/vegetation.ts'
+import { createHouses } from '../src/scene/sydney/houses.build.ts'
+import { createPromenade } from '../src/scene/sydney/promenade.build.ts'
+import { createVegetation, nearGeometry, farGeometry, SPECIES } from '../src/scene/sydney/vegetation.build.ts'
 import { LOD_HYSTERESIS } from '../src/scene/sydney/release.ts'
-import { streetExample } from '../src/scene/sydney/streetExample.ts'
-import { BEACH_EXAMPLE } from '../src/scene/sydney/beachExample.ts'
+import { streetExample } from '../src/scene/sydney/streetExample.config.ts'
+import { BEACH_EXAMPLE } from '../src/scene/sydney/beachExample.config.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

@@ -3,9 +3,9 @@
 // Run: npx tsx scripts/test-street-integration.mts
 import * as THREE from 'three'
 import { buildStreet } from '../src/scene/sydney/street.ts'
-import { buildHouses, STYLE_SIZE } from '../src/scene/sydney/houses.ts'
-import { buildVegetation, plantsAlong } from '../src/scene/sydney/vegetation.ts'
-import { streetExample, STREET_SECTION } from '../src/scene/sydney/streetExample.ts'
+import { buildHouses, STYLE_SIZE } from '../src/scene/sydney/houses.build.ts'
+import { buildVegetation, plantsAlong } from '../src/scene/sydney/vegetation.build.ts'
+import { streetExample, STREET_SECTION } from '../src/scene/sydney/streetExample.config.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

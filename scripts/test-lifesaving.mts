@@ -3,8 +3,8 @@
 import * as THREE from 'three'
 import { buildLifesaving, objStats, LIFESAVING_BUDGET, FLAG, TOWER, disposeLifesaving } from '../src/scene/sydney/lifesaving.ts'
 import { buildPavilion } from '../src/scene/sydney/pavilion.ts'
-import { BEACH_EXAMPLE, WATER_Z, PROM_H } from '../src/scene/sydney/beachExample.ts'
-import { buildPromenade } from '../src/scene/sydney/promenade.ts'
+import { BEACH_EXAMPLE, WATER_Z, PROM_H } from '../src/scene/sydney/beachExample.config.ts'
+import { buildPromenade } from '../src/scene/sydney/promenade.build.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

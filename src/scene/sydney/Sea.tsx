@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { createSea, setSeaTime, type SeaOptions } from './sea'
+import { createSea, setSeaTime, type SeaOptions } from './sea.build'
 import { useUi } from '../../store/journey'
 
 /** Thin R3F wrapper for the Sydney sea (independent module). Animates unless Reduced Motion is on. */

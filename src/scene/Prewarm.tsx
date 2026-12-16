@@ -1,48 +1,43 @@
-import { Suspense, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
-import { compileAll, stableShadowDepth, uploadPass } from './prewarm'
-import { LANDMARKS } from '../config/models'
-import { Safe } from './rider/Glb'
+import * as THREE from 'three'
+import { warmup } from './warmup'
+import { journey } from '../store/journey'
+import { pointAt } from './path'
 
-const GLBS = Object.values(LANDMARKS).flatMap((c) => (c ? [import.meta.env.BASE_URL + c.path] : []))
+/** radius around the bike that must be warm before the loading screen lifts (the start area; the rest follows per frame) */
+const NEAR_M = 260
+const _focus = new THREE.Vector3(), _bike = new THREE.Vector3()
 
-/** Suspends until the landmark GLBs (already preloading, shared cache with Landmarks.tsx) are in, so they get prewarmed too. */
-function WaitGlbs() {
-  useGLTF(GLBS)
-  return null
-}
-
-/** Compile + upload everything once, then report ready (lifts the loading screen). */
-function Run({ onDone }: { onDone: () => void }) {
+/**
+ * Drives the progressive warm-up (scene/warmup.ts). Mounted with the world (inside its Suspense). `onDone` (loading screen)
+ * fires once the start area is warm; the rest of the journey is warmed a slice per frame, jump destinations first.
+ */
+export default function Prewarm({ onDone }: { onDone: () => void }) {
   const { gl, scene, camera } = useThree()
-  const step = useRef<'compile' | 'upload' | 'done'>('compile')
-  const first = useRef(true)
+  const done = useRef(false)
   useEffect(() => {
-    let alive = true
-    const warm = () => {
-      step.current = 'compile'
-      stableShadowDepth(scene)
-      compileAll(gl, scene, camera).catch(() => {}).finally(() => { if (alive) step.current = 'upload' })
+    warmup.attach(gl, scene as THREE.Scene, camera)
+    if (import.meta.env.DEV || location.search.includes('debug')) {
+      Object.assign(window as unknown as object, { __warm: warmup })
+      const b = Number(new URLSearchParams(location.search).get('warmBudget')) // debug knob: slow the warm-up down for tests
+      if (b > 0) warmup.fixedCap = b
     }
-    warm()
     // context lost → restored (GPU reset, driver update, too many contexts…): three rebuilds its state on its own listener
-    // (registered first, so it has run by now), but every program / buffer / texture is gone — warm the whole journey
-    // again so the next chapter jump doesn't stall like before the prewarm (PM-LIFECYCLE-P)
+    // (registered first, so it has run by now), but every program / buffer / texture is gone — warm everything again
     const canvas = gl.domElement
-    canvas.addEventListener('webglcontextrestored', warm)
-    return () => { alive = false; canvas.removeEventListener('webglcontextrestored', warm) }
+    const lost = () => { warmup.lost = true }
+    const restored = () => { warmup.lost = false; warmup.reset() }
+    canvas.addEventListener('webglcontextlost', lost)
+    canvas.addEventListener('webglcontextrestored', restored)
+    return () => { canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', restored) }
   }, [gl, scene, camera])
-  useFrame(() => { // runs after the other frame callbacks (Rig, Jet…) and before R3F's own render of this frame
-    if (step.current !== 'upload' || gl.getContext().isContextLost()) return
-    step.current = 'done'
-    try { uploadPass(gl, scene, camera) } finally { if (first.current) { first.current = false; onDone() } }
+  useFrame(() => warmup.ungate(), -3) // before everyone else: units left out of the last frame are back
+  useFrame(() => { // after the other frame callbacks (Rig, Jet…), right before R3F's own render of this frame
+    pointAt(journey.current, _bike)
+    pointAt(journey.fast ? journey.target : journey.current, _focus)
+    warmup.tick(_focus, _bike, journey.fast, NEAR_M)
+    if (!done.current && warmup.stats.nearDone) { done.current = true; onDone() }
   })
   return null
-}
-
-/** Mounted with the world (inside its Suspense). A GLB that fails to load is left to its placeholder (Landmarks' own Safe); prewarm still runs. */
-export default function Prewarm({ onDone }: { onDone: () => void }) {
-  if (!GLBS.length) return <Run onDone={onDone} />
-  return <Safe fallback={<Run onDone={onDone} />}><Suspense fallback={null}><WaitGlbs /><Run onDone={onDone} /></Suspense></Safe>
 }

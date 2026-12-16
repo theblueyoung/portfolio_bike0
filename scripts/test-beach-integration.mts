@@ -2,10 +2,10 @@
 // spatial conflicts between modules. Run: npx tsx scripts/test-beach-integration.mts
 import * as THREE from 'three'
 import { buildPavilion, levelStats } from '../src/scene/sydney/pavilion.ts'
-import { buildPromenade } from '../src/scene/sydney/promenade.ts'
+import { buildPromenade } from '../src/scene/sydney/promenade.build.ts'
 import { buildLifesaving, objStats } from '../src/scene/sydney/lifesaving.ts'
-import { buildVegetation, nearGeometry } from '../src/scene/sydney/vegetation.ts'
-import { BEACH_EXAMPLE, PROM_H } from '../src/scene/sydney/beachExample.ts'
+import { buildVegetation, nearGeometry } from '../src/scene/sydney/vegetation.build.ts'
+import { BEACH_EXAMPLE, PROM_H } from '../src/scene/sydney/beachExample.config.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

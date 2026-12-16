@@ -1,7 +1,7 @@
 // Node test: Australian houses (budgets, variety, determinism, orientation, LOD, street layout).
 // Run: npx tsx scripts/test-houses.mts
 import * as THREE from 'three'
-import { buildHouses, lotsAlong, houseStats, HOUSES_BUDGET, STYLE_SIZE, type Lot } from '../src/scene/sydney/houses.ts'
+import { buildHouses, lotsAlong, houseStats, HOUSES_BUDGET, STYLE_SIZE, type Lot } from '../src/scene/sydney/houses.build.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }

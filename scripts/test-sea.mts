@@ -1,6 +1,6 @@
 /** Sydney sea module: builds, shares sky uniforms by reference, animates via uTime, disposes cleanly. */
 import * as THREE from 'three'
-import { createSea, setSeaTime } from '../src/scene/sydney/sea.ts'
+import { createSea, setSeaTime } from '../src/scene/sydney/sea.build.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log((c ? 'PASS  ' : 'FAIL  ') + m); if (!c) fail++ }

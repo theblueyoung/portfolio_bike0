@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { streetLayout, lightsData } from './street'
-import { lotsAlong } from './houses'
-import { plantsAlong, scatter } from './vegetation'
+import { lotsAlong } from './houses.build'
+import { plantsAlong, scatter } from './vegetation.build'
 
 /**
  * Placement example: a suburban Sydney street assembled from the standalone kits (street markings + lights, houses,

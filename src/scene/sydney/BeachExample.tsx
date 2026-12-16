@@ -7,7 +7,7 @@ import Vegetation from './Vegetation'
 import Sea from './Sea'
 import { SUN_DIR, SUN_COLOR } from '../materials'
 import { skyUniforms } from '../Sky'
-import { BEACH_EXAMPLE, WATER_Z, PROM_H } from './beachExample'
+import { BEACH_EXAMPLE, WATER_Z, PROM_H } from './beachExample.config'
 
 /** Placement example (not wired into the app): terrace + pavilion, promenade with stairs, sand, patrol flags and tower. */
 export default function BeachExample({ position = [0, 0, 0] as [number, number, number], rotationY = 0 }) {

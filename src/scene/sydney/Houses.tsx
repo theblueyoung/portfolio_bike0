@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { createHouses, type HouseOptions } from './houses'
+import { createHouses, type HouseOptions } from './houses.build'
 
 /** Standalone Australian suburban houses (federation / weatherboard / terrace variations). Not wired into the app. Unmount frees all GPU resources. */
 export default function Houses(opts: HouseOptions) {

@@ -6,8 +6,8 @@
  * Each transition (menu jumps to every chapter in both directions, Skip, the flight window) is a segment; for each
  * segment the longest frame is printed with what happened in it, so a spike reads as compile / upload / chunk.
  *
- * Gate: no new shader program, texture upload, geometry upload or chunk/asset request during any transition (that
- * work must be done before the loading screen lifts). Frame times under SwiftShader (~100–300 ms per frame) can't show
+ * Gate: no new shader program, texture upload, geometry upload or chunk/asset request during any transition once the
+ * progressive warm-up has finished (scene/warmup.ts; interrupted warm-ups: test-warm-interrupt.mts). Frame times under SwiftShader (~100–300 ms per frame) can't show
  * the 100 ms target itself; the counts are what make a transition stall on a real GPU (5187: 720 ms / 605 ms).
  *
  *   npx tsx scripts/test-jump.mts            (PORT=5187 to use a running server)
@@ -44,7 +44,8 @@ await withBrowser(async (browser) => {
   await page.goto(BASE + '?debug')
   await page.waitForFunction('!!window.__gl && !!window.__journey', null, { timeout: 60000 })
   await page.waitForSelector('.burger', { timeout: 60000 })
-  await page.waitForFunction('!document.querySelector(".loading")', null, { timeout: 60000 }) // loading screen gone (lifts after the prewarm)
+  await page.waitForFunction('!document.querySelector(".loading")', null, { timeout: 60000 }) // loading screen gone (start area warm)
+  await page.waitForFunction('window.__warm && window.__warm.stats.done', null, { timeout: 120000, polling: 200 }) // rest of the journey warmed per frame (PM-WARM-R)
   await page.waitForTimeout(1000) // intro idles
 
   const settle = async () => {

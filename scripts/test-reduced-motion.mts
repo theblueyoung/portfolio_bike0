@@ -15,7 +15,7 @@ const src = walk('src')
 // modules with time-driven animation
 const TIME = /clock\.elapsedTime|\bs\.clock\b|gsap\.(to|from|fromTo|timeline)\(|performance\.now\(\)\s*\/|uTime\.value\s*=/
 // not animation: focus/raf bookkeeping, progress bar mirrors journey position, kit builders whose time comes from their wrapper
-const ALLOW = new Set(['src/hooks/useDialogFocus.ts', 'src/ui/Hud.tsx', 'src/scene/sydney/lifesaving.ts', 'src/scene/sydney/vegetation.ts', 'src/scene/sydney/sea.ts'])
+const ALLOW = new Set(['src/hooks/useDialogFocus.ts', 'src/ui/Hud.tsx', 'src/scene/sydney/lifesaving.ts', 'src/scene/sydney/vegetation.build.ts', 'src/scene/sydney/sea.build.ts'])
 const missing = src.filter((f) => TIME.test(readFileSync(f, 'utf8')) && !ALLOW.has(f.replace(/\\/g, '/')) && !/\breduced\b/.test(readFileSync(f, 'utf8')))
 ok(missing.length === 0, `time-animated modules honour Reduced Motion (${missing.join(', ') || 'all'})`)
 
