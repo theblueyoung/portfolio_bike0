@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { publishedProjects, type Localized } from '../data/projects'
 import { useHash, go, clearHash, replace, back } from '../hooks/useHash'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import { useScrollAnchor } from '../hooks/useScrollAnchor'
 import { stepIndex, ownsArrows } from './a11y'
 import type { Lang } from '../i18n'
 
@@ -18,15 +19,38 @@ export default function Works() {
   const cats = useMemo(() => [...new Set(list.map((p) => p.category))], [list])
   const open = hash.startsWith('#works')
   const dlg = useDialogFocus<HTMLDivElement>(open, hash)
+  useScrollAnchor(dlg, open, hash) // rotation keeps the reader's place
   const id = open ? hash.slice('#works-'.length) : ''
   const project = list.find((p) => p.id === id)
+  // Each view keeps its own scroll: the list returns to where you left it (Back / "All works"), a detail always starts
+  // at its top (also on Forward). Runs before paint and before the focus effects below.
+  const listTop = useRef(0)
+  const inList = useRef(true)
+  useLayoutEffect(() => {
+    const el = dlg.current
+    inList.current = open && !project
+    if (!el) return
+    el.scrollTop = project ? 0 : listTop.current
+    const save = () => { if (inList.current) listTop.current = el.scrollTop } // scroll events from the view swap are ignored
+    el.addEventListener('scroll', save, { passive: true })
+    return () => el.removeEventListener('scroll', save)
+  }, [open, project, dlg])
+  // closing forgets everything: the next open starts fresh (All filter, top of the list)
+  useEffect(() => { if (!open) { setCat('all'); listTop.current = 0 } }, [open])
+
   // detail → list (Back button or browser back): focus the card that opened the detail, not the top of the dialog.
   // Declared after useDialogFocus, so it runs after the hook's "focus the dialog on view change".
   const lastCard = useRef<string | null>(null)
   useEffect(() => {
     if (!open) { lastCard.current = null; return }
     if (project) { lastCard.current = project.id; return }
-    if (lastCard.current) dlg.current?.querySelector<HTMLElement>(`[data-id="${lastCard.current}"]`)?.focus()
+    const card = lastCard.current ? dlg.current?.querySelector<HTMLElement>(`[data-id="${lastCard.current}"]`) : null
+    if (card && dlg.current) {
+      // keep the restored list position; scroll only if the card is entirely off screen (after ← / → in the detail)
+      card.focus({ preventScroll: true })
+      const r = card.getBoundingClientRect(), v = dlg.current.getBoundingClientRect()
+      if (r.bottom <= v.top || r.top >= v.bottom) card.scrollIntoView({ block: 'nearest' })
+    }
     lastCard.current = null
   }, [open, project, dlg])
 

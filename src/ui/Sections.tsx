@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHash, clearHash, go } from '../hooks/useHash'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import { useScrollAnchor } from '../hooks/useScrollAnchor'
 
 export const SECTION_IDS = ['about', 'philosophy', 'skills', 'contact'] as const
 type Id = (typeof SECTION_IDS)[number]
@@ -20,6 +21,7 @@ export default function Sections() {
   const open = SECTION_IDS.includes(id)
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.repeat) clearHash() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
   const dlg = useDialogFocus<HTMLDivElement>(open, id)
+  useScrollAnchor(dlg, open, id) // rotation keeps the reader's place
   if (!SECTION_IDS.includes(id)) return null
   const arr = <T,>(k: string) => (t(`content:${id}.${k}`, { returnObjects: true }) as unknown as T[]) ?? []
   return (
