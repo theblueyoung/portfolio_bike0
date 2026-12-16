@@ -22,8 +22,22 @@ export default function Chrome() {
   useEffect(() => {
     if (!open) return
     first.current?.focus()
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); burger.current?.focus() } }
-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); burger.current?.focus(); return }
+      if (e.key !== 'Tab') return
+      // keep Tab inside the open menu (EN/KR toggle, burger = close button, then the menu's buttons); the page behind is covered by the scrim
+      const items = [...document.querySelectorAll<HTMLElement>('.lang button'), burger.current, ...document.querySelectorAll<HTMLElement>('#main-menu button')].filter(Boolean) as HTMLElement[]
+      const i = items.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault() // explicit order: the toggle lives elsewhere in the DOM, so native Tab would leave the trap
+      items[i === -1 ? 0 : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
+    }
+    window.addEventListener('keydown', k)
+    return () => {
+      window.removeEventListener('keydown', k)
+      // closed by an item or the scrim: don't drop focus on <body>. A section overlay opened from the menu may take focus
+      // itself on mount, so wait a frame and only reclaim focus if nothing else did.
+      requestAnimationFrame(() => { const a = document.activeElement; if (!a || a === document.body) burger.current?.focus() })
+    }
   }, [open, setOpen])
 
   const close = () => setOpen(false)

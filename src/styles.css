@@ -44,7 +44,7 @@ html[lang='ko'] .hud-chapter h2 { letter-spacing: -.04em; line-height: 1.2; }
 .sign3d strong { font-size: 22px; letter-spacing: -.02em; } .sign3d em { font-size: 12px; font-style: normal; opacity: .65; }
 
 .works { position: fixed; inset: 0; z-index: 40; background: var(--paper); overflow-y: auto; padding: clamp(20px, 5vw, 64px); touch-action: pan-y; animation: rise .4s both; }
-.works-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; padding-right: 112px; }
+.works-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; padding-right: 168px; } /* clears the EN/KR toggle, which stays on top of overlays */
 .works-top h2 { font-size: clamp(28px, 4vw, 44px); letter-spacing: -.03em; }
 .works .ghost { background: #efe8d8; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -139,3 +139,15 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 
 .menu ol button .mt { display: grid; gap: 1px; } .menu ol button .mt small { font-size: 12px; font-weight: 500; letter-spacing: 0; opacity: .6; }
 @media (max-height: 520px) { .menu { padding-top: 70px; } .menu-scrim { align-items: stretch; } .menu { height: 100%; max-height: none; border-radius: 0; } }
+
+/* modal overlays take programmatic focus on open (announced by screen readers); no ring on the container itself */
+.works[role="dialog"]:focus { outline: none; }
+/* the language toggle is always usable (CLAUDE.md i18n #3), including over the section / works overlays */
+.lang { z-index: 45; }
+/* narrow screens: the overlay's close button takes the (covered) burger spot as a round ✕, so the top bar stays one row
+   next to the EN/KR toggle. Text stays in the DOM (font-size 0) → accessible name is still "Close ✕" / "닫기 ✕". */
+@media (max-width: 600px) {
+  .works-top { padding-right: 168px; }
+  .works-top > .ghost:last-child { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 46; width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 0; display: grid; place-content: center; background: rgba(27,26,31,.55); color: #fff; }
+  .works-top > .ghost:last-child::before { content: '✕'; font-size: 16px; }
+}

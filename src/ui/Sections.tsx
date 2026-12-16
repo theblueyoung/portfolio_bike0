@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHash, clearHash, go } from '../hooks/useHash'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 
 export const SECTION_IDS = ['about', 'philosophy', 'skills', 'contact'] as const
 type Id = (typeof SECTION_IDS)[number]
@@ -18,12 +19,13 @@ export default function Sections() {
   const id = hash.slice(1) as Id
   const open = SECTION_IDS.includes(id)
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && clearHash(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
+  const dlg = useDialogFocus<HTMLDivElement>(open, id)
   if (!SECTION_IDS.includes(id)) return null
   const arr = <T,>(k: string) => (t(`content:${id}.${k}`, { returnObjects: true }) as unknown as T[]) ?? []
   return (
-    <div className="works section" role="dialog" aria-modal="true">
+    <div ref={dlg} className="works section" role="dialog" aria-modal="true" aria-labelledby="section-title" tabIndex={-1}>
       <div className="works-top">
-        <h2>{t(`content:${id}.title`)}</h2>
+        <h2 id="section-title">{t(`content:${id}.title`)}</h2>
         <button className="ghost" onClick={clearHash}>{t('ui:close')} ✕</button>
       </div>
       <article className="detail">

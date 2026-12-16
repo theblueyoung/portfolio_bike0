@@ -60,6 +60,12 @@ for (const f of files.filter((x) => x.endsWith('.tsx') && x.startsWith(join('src
   for (const m of src.matchAll(/>\s*([A-Za-z\uac00-\ud7a3][^<>{}=;()]*?)\s*<\/?[a-z]/g)) if (!ALLOWED.has(m[1].trim())) hard.push(`${m[1].trim()} @${f}`)
 }
 ok(hard.length === 0, `no hard-coded copy in src/ui JSX (${hard.slice(0, 5).join(', ')})`)
+// hard-coded accessible text: literal aria-label / alt / title attributes (screen readers read these too)
+const attrs: string[] = []
+for (const f of files.filter((x) => x.endsWith('.tsx') && x.startsWith(join('src', 'ui')))) {
+  for (const m of readFileSync(f, 'utf8').matchAll(/\b(aria-label|alt|title|placeholder)="([A-Za-z\uac00-\ud7a3][^"]*)"/g)) attrs.push(`${m[1]}="${m[2]}" @${f}`)
+}
+ok(attrs.length === 0, `no hard-coded aria-label/alt/title in src/ui (${attrs.slice(0, 5).join(', ')})`)
 
 console.log(fail ? `\n${fail} check(s) failed` : '\nall checks passed')
 process.exit(fail ? 1 : 0)
