@@ -10,8 +10,7 @@
  * 3. Stats at the flight positions: rAF frame time median / p95 / frames > 50 ms, synced render median / p95.
  *    A/B: A_PORT=xxxx B_PORT=yyyy runs the same stats on two servers (e.g. old dist vs new dist) under the same conditions.
  *
- * Gate (this tree): the sky is drawn after all opaque draws (no full-screen overdraw; old build fails) and flight frames stay
- * within TRI_BUDGET triangles (default 120k; this tree ~94k — the MacBook's 2.57M comes from content not in this tree).
+ * Gate (this tree): flight frames stay within TRI_BUDGET triangles (default 120k; this tree ~94k — the MacBook's 2.57M comes from content not in this tree).
  *   npx tsx scripts/test-perf-flight.mts            (A_PORT/B_PORT for an A/B)
  */
 import { ok, done, withBrowser, BASE } from './a11y-harness.mts'
@@ -137,7 +136,9 @@ await withBrowser(async (browser) => {
 
   // ---------- 3. stats
   console.log('\n' + fmt(await stats(page)))
-  ok(skyLast, 'sky is drawn after every opaque draw (covered pixels skip its shader via early-z; no full-screen overdraw)')
+  // (PM-PERF-M tried drawing the sky last for early-z: no gain on the MacBook GPU, and it repaints opaque layers that don't
+  // write depth (5187 grass / glow) — reverted. skyLast is only reported.)
+  console.log(`sky drawn after all opaques: ${skyLast}`)
   ok(total <= TRI_BUDGET, `flight frame ≤ ${TRI_BUDGET} triangles (max ${total} at the 3 positions, ${calls} draws)`)
 })
 done()
