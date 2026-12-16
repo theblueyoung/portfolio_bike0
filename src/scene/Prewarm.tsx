@@ -17,16 +17,26 @@ function WaitGlbs() {
 function Run({ onDone }: { onDone: () => void }) {
   const { gl, scene, camera } = useThree()
   const step = useRef<'compile' | 'upload' | 'done'>('compile')
+  const first = useRef(true)
   useEffect(() => {
     let alive = true
-    stableShadowDepth(scene)
-    compileAll(gl, scene, camera).catch(() => {}).finally(() => { if (alive) step.current = 'upload' })
-    return () => { alive = false }
+    const warm = () => {
+      step.current = 'compile'
+      stableShadowDepth(scene)
+      compileAll(gl, scene, camera).catch(() => {}).finally(() => { if (alive) step.current = 'upload' })
+    }
+    warm()
+    // context lost → restored (GPU reset, driver update, too many contexts…): three rebuilds its state on its own listener
+    // (registered first, so it has run by now), but every program / buffer / texture is gone — warm the whole journey
+    // again so the next chapter jump doesn't stall like before the prewarm (PM-LIFECYCLE-P)
+    const canvas = gl.domElement
+    canvas.addEventListener('webglcontextrestored', warm)
+    return () => { alive = false; canvas.removeEventListener('webglcontextrestored', warm) }
   }, [gl, scene, camera])
   useFrame(() => { // runs after the other frame callbacks (Rig, Jet…) and before R3F's own render of this frame
-    if (step.current !== 'upload') return
+    if (step.current !== 'upload' || gl.getContext().isContextLost()) return
     step.current = 'done'
-    try { uploadPass(gl, scene, camera) } finally { onDone() }
+    try { uploadPass(gl, scene, camera) } finally { if (first.current) { first.current = false; onDone() } }
   })
   return null
 }
