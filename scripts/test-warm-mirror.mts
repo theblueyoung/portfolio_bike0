@@ -22,7 +22,15 @@ type Page = any
 
 const mirrorShown = `(() => { const m = window.__mirror; for (let p = m; p; p = p.parent) if (!p.visible) return false; return true })()`
 
-async function run(browser: Page, flag: boolean) {
+/** mean / p95 frame time over ~4 s with the mirror on screen (SwiftShader: compare runs with each other only) */
+async function steady(page: Page) {
+  await page.evaluate(`window.__mon.tag = 'steady'`)
+  await page.waitForTimeout(4000)
+  const fs: Frame[] = (await page.evaluate('window.__mon.frames')).filter((f: Frame) => f.tag === 'steady').slice(1)
+  const dt = fs.map((f) => f.dt).sort((a, b) => a - b)
+  return { n: dt.length, mean: dt.reduce((a, b) => a + b, 0) / dt.length, p95: dt[Math.floor(dt.length * 0.95)] }
+}
+async function run(browser: Page, flag: boolean, layer = 0) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await ctx.newPage()
   const errs: string[] = []; page.on('pageerror', (e: Error) => errs.push(e.message))
@@ -30,8 +38,9 @@ async function run(browser: Page, flag: boolean) {
   await page.goto(BASE + '?debug')
   await page.waitForFunction('!!window.__gl && !document.querySelector(".loading")', null, { timeout: 120000 })
   await page.waitForFunction('window.__warm.stats.done', null, { timeout: 180000, polling: 200 })
+  const p0: number = await page.evaluate('window.__gl.info.programs.length')
   await page.evaluate(`window.__mon.tag = 'mirror'; window.__shown = -1; window.__mon.frames.length = 0`)
-  await page.evaluate(ADD_MIRROR(flag))
+  await page.evaluate(ADD_MIRROR(flag, layer))
   // record the frame index the mirror is first drawn on
   await page.evaluate(`(() => { const t = () => { if (window.__shown < 0 && ${mirrorShown}) window.__shown = window.__mon.frames.length; if (window.__shown < 0) requestAnimationFrame(t) }; requestAnimationFrame(t) })()`)
   await page.waitForFunction(`window.__shown >= 0`, null, { timeout: 180000, polling: 100 })
@@ -40,10 +49,14 @@ async function run(browser: Page, flag: boolean) {
   const st = await page.evaluate('({ ...window.__warm.stats, targets: window.__warm.targets.length })')
   const shownAt = await page.evaluate('window.__shown')
   const w = sumWork(fs), maxDt = Math.max(...fs.slice(1).map((f) => f.dt))
-  return { ctx, page, errs, fs, st, shownAt, w, maxDt }
+  const added = (await page.evaluate('window.__gl.info.programs.length')) - p0
+  const sd = await steady(page)
+  console.log(`  ${flag ? 'recognised' : 'unrecognised'} mirror${layer ? ', reflects layer ' + layer + ' only' : ', reflects everything'}: +${added} programs for it, steady frame mean ${sd.mean.toFixed(0)} ms / p95 ${sd.p95.toFixed(0)} ms (${sd.n} frames)`)
+  return { ctx, page, errs, fs, st, shownAt, w, maxDt, added, sd }
 }
 
 await withBrowser(async (browser) => {
+  let fullAdded = 0
   // ---------- control: a mirror the warm-up doesn't recognise (= old behaviour)
   {
     const r = await run(browser, false)
@@ -54,6 +67,7 @@ await withBrowser(async (browser) => {
   // ---------- mirror recognised by the warm-up
   {
     const r = await run(browser, true)
+    fullAdded = r.added
     console.log(`mirror: drawn at frame ${r.shownAt} after it was added, ${fmtWork(r.w)}, longest frame ${r.maxDt.toFixed(0)} ms, ${r.st.targets} target(s), variant queue ${r.st.variantPending}`)
     ok(r.st.targets === 1, `mirror: its render target is registered once (${r.st.targets})`)
     ok(r.w.p === 0, `mirror: no program linked inside a normal frame (${fmtWork(r.w)})`)
@@ -71,6 +85,16 @@ await withBrowser(async (browser) => {
     ok(await r.page.evaluate(mirrorShown), `mirror after restore: shown again`)
     ok(r.errs.length === 0, `mirror: no page errors ${r.errs.join(' | ')}`)
     await r.ctx.close()
+  }  // ---------- mirror that reflects only one layer (the app sets its reflection camera's layers): fewer variants to warm,
+  //            a cheaper mirror every frame
+  {
+    const r = await run(browser, true, 5)
+    ok(r.w.p === 0, `layered mirror: no program linked inside a normal frame (${fmtWork(r.w)})`)
+    ok(r.st.done && r.st.variantPending === 0, `layered mirror: warm-up done`)
+    ok(r.errs.length === 0, `layered mirror: no page errors ${r.errs.join(' | ')}`)
+    ok(r.added < fullAdded, `layered mirror: fewer programs to warm than a mirror reflecting everything (${r.added} vs ${fullAdded})`)
+    await r.ctx.close()
   }
+
 })
 done()

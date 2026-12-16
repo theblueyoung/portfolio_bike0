@@ -54,7 +54,7 @@ export const fmtWork = (w: { p: number; t: number; g: number }) => `programs +${
 
 /** test mirror that behaves like three's Reflector (onBeforeRender renders the scene into its own target), 6 m in front
  *  of the camera; `flag` = marked isReflector (recognised by the warm-up) */
-export const ADD_MIRROR = (flag: boolean) => `(() => {
+export const ADD_MIRROR = (flag: boolean, layer = 0) => `(() => {
   const s = window.__scene, gl = window.__gl, cam = window.__cam
   let mesh = null, light = null
   s.traverse((o) => { if (!mesh && o.isMesh && !o.isInstancedMesh && o.geometry) mesh = o; if (!light && o.isDirectionalLight && o.shadow.map) light = o })
@@ -65,11 +65,22 @@ export const ADD_MIRROR = (flag: boolean) => `(() => {
   m.name = 'TestMirror'
   if (${flag}) m.isReflector = true
   m.getRenderTarget = () => rt
+  // as Reflector: one reflection camera per view camera, a clone made on first use (layers copied from the view camera)
+  const cams = new WeakMap()
+  m.getReflectionCamera = (c) => { let r = cams.get(c); if (!r) { r = c.clone(); cams.set(c, r) } return r }
+  if (${layer} > 0) { // reflect only layer ${layer}: the 40 renderables nearest to the mirror join it
+    m.getReflectionCamera(cam).layers.set(${layer})
+    const all = []; s.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o !== m) all.push(o) })
+    const p = cam.position
+    all.sort((a, b) => a.getWorldPosition(a.position.clone()).distanceTo(p) - b.getWorldPosition(b.position.clone()).distanceTo(p))
+    for (const o of all.slice(0, 40)) o.layers.enable(${layer})
+  }
   m.onBeforeRender = (renderer, scene, camera) => {
     m.visible = false
+    const rc = m.getReflectionCamera(camera); rc.position.copy(camera.position); rc.quaternion.copy(camera.quaternion); rc.updateMatrixWorld()
     const prev = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false // as Reflector does
-    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(prev)
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, rc); renderer.setRenderTarget(prev)
     renderer.shadowMap.autoUpdate = au
     m.visible = true
   }
