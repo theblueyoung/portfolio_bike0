@@ -99,3 +99,7 @@
 - PM-1216-INDEPENDENT: 주택 키트 정점 직접 기록(061a0bc, 생성 61→14 ms, GPU 2.9→1.4 MB). `Inst` 240 m 셀 분할 컬링(c7f9e08): 서울 여정 프레임당 삼각형 평균 266k→79k, SwiftShader 프레임 87→60 ms, draw call 평균 221→252.
 - **승인 필요**: c7f9e08(Inst)은 앱 공용 코드 변경이라 5187 반영은 PM 대기열 결정. 모든 로컬 커밋 push는 사용자 승인 대기.
 - **재개점**: 서울 환경 품질 개선 계속(다음 후보: 그림자 카메라 범위 ±50 m·512 맵의 해상도/범위 균형, 초반 구간 draw call 450대 원인 분석).
+- 서울 품질·점검(12/16 Cloud): 그림자 프러스텀 텍셀 스냅(87aedd1, 정지 그림자 지글거림 4–11→2–4 px/스텝), i18n EN/KO 일치 테스트 추가 + 오류 화면 "Works" 하드코딩 수정(2d96da7).
+- 접근성 점검(수정 불필요): 포커스 링 전 버튼 표시, 아이콘 버튼 이름 있음, 화살표/PageDown 이동, KR 전환 시 진행률 유지·`html lang`/`localStorage` 갱신, Reduced Motion에서 CSS 애니메이션 0.
+- 번들: index 690 kB(gzip 200) + Scene 738 kB(gzip 212). UI가 `scene/path`·drei `useProgress`를 import해 three가 초기 청크에 포함되지만, Scene이 인트로와 동시에 로드되므로 분리 이득 작음 → 조치 안 함. 폰트는 unicode-range 동적 서브셋이라 실제 다운로드는 사용 글리프만.
+- **재개점**: 남은 Cloud 항목 = 챕터별 QA 스크린샷 점검, 초반 구간 draw call(450대) 원인, Local 결과 교차 검수(push 후).
