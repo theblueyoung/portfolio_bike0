@@ -153,8 +153,10 @@ export function structureMaterial() {
       .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying vec3 vLP; varying float vUp;\n' + PBR_COMMON)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float pH = 0.0; float pR = -1.0;
-float grain = pbrFbm(vPW * 7.0);
-float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vPW.y + vPW.x));
+float fwP = fwidth(vPW.y + vPW.x);
+float dist = 1.0 - smoothstep(0.015, 0.05, fwP);
+float gNear = 1.0 - smoothstep(0.03, 0.09, fwP);                  // far: grain mean, no noise taps
+float grain = gNear > 0.0 ? mix(0.5, pbrFbm(vPW * 7.0), gNear) : 0.5;
 if (vUp > 0.9) {
   // paving slabs: recessed joints, per-slab tone, foot-polished centres slightly smoother
   vec2 q = vPW.xz / 1.2; vec2 c = fract(q); vec2 d = min(c, 1.0 - c);

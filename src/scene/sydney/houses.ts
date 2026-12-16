@@ -264,8 +264,10 @@ function patternMaterial(kind: 'wall' | 'roof') {
       .replace('#include <color_fragment>', `#include <color_fragment>
 float pH = 0.0; float pR = -1.0;
 {
-  float grain = pbrFbm(vHP * 9.0);                       // surface grain (render / brick face / paint)
-  float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vHP.y)); // fade relief out with distance (no sparkle)
+  float fwP = fwidth(vHP.y);
+  float dist = 1.0 - smoothstep(0.015, 0.05, fwP);                // fade relief out with distance (no sparkle)
+  float gNear = 1.0 - smoothstep(0.03, 0.09, fwP);                // grain is sub-pixel beyond this: use its mean, skip 2 noise taps
+  float grain = gNear > 0.0 ? mix(0.5, pbrFbm(vHP * 9.0), gNear) : 0.5;   // surface grain (render / brick face / paint)
   vec2 tH = normalize(vec2(-vHN.z, vHN.x) + 1e-5);       // horizontal direction along the surface
   float along = dot(vHP.xz, tH);
   float p = floor(vPat + 0.5);

@@ -137,8 +137,10 @@ function renderMaterial(color: string, roughness: number, key: string) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRP; varying float vRY;\n' + PBR_COMMON)
       .replace('#include <color_fragment>', `#include <color_fragment>
-float g = pbrFbm(vRP * 6.0), blot = pbrFbm(vRP * 0.7);
-float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vRP.y + vRP.x));
+float fwP = fwidth(vRP.y + vRP.x);
+float dist = 1.0 - smoothstep(0.015, 0.05, fwP);
+float gNear = 1.0 - smoothstep(0.03, 0.09, fwP);                  // far: fine grain mean, no noise taps (blot is large-scale, kept)
+float g = gNear > 0.0 ? mix(0.5, pbrFbm(vRP * 6.0), gNear) : 0.5, blot = pbrFbm(vRP * 0.7);
 float grime = (1.0 - smoothstep(0.0, 0.9, vRY + (blot - 0.5) * 0.4)) * 0.16;   // splash-back at the foot
 diffuseColor.rgb *= (0.95 + 0.08 * blot) * (1.0 - grime);
 float pH = g * 0.0012 * dist; float pR = ${roughness.toFixed(2)} + 0.06 * (g - 0.5) - grime * 0.2;`)

@@ -213,9 +213,9 @@ vWP = (modelMatrix * wLP).xyz; vWU = normalize(mat3(modelMatrix) * wN).y;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float pR = -1.0;
 if (vWU > 0.5) {
-  float n = pbrFbm(vWP * vec3(2.2, 1.0, 2.2)), sp = pbrNoise(vWP * 38.0);
   float fw = fwidth(vWP.x + vWP.z);
   float nearS = 1.0 - smoothstep(0.05, 0.12, fw), nearP = 1.0 - smoothstep(0.01, 0.025, fw);   // scuffs ~0.4 m, pits ~3 cm
+  float n = pbrFbm(vWP * vec3(2.2, 1.0, 2.2)), sp = nearP > 0.0 ? pbrNoise(vWP * 38.0) : 0.0;  // pits only sampled up close
   float gap = max(smoothstep(0.26, 0.2, n) * nearS, step(0.9, sp) * nearP);
   if (gap > 0.5) discard;
   diffuseColor.rgb *= (0.86 + 0.12 * n) * (1.0 - 0.12 * (1.0 - nearS));   // grime; far = mean coverage loss
