@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PBR_COMMON, PBR_ROUGHNESS, PBR_NORMAL } from './pbr'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { releaseTree, LOD_HYSTERESIS } from './release'
 
@@ -103,8 +104,9 @@ function tileMaterial() {
       .replace('#include <common>', '#include <common>\nvarying vec3 vTP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTP = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTP;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTP;\n' + PBR_COMMON)
       .replace('#include <color_fragment>', `#include <color_fragment>
+float pH = 0.0; float pR = -1.0;
 {
   float row = vTP.y * 3.4;                                  // ~0.29 m courses
   float fr = fract(row);
@@ -114,17 +116,44 @@ function tileMaterial() {
   float tone = fract(sin(dot(floor(vec2(along, row)), vec2(12.9898, 78.233))) * 43758.5453);
   float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along)));          // fade to the mean when a course spans < ~3 px (moiré)
   diffuseColor.rgb *= mix(0.86, mix(0.72, 1.0, course) * mix(0.82, 1.0, joint) * (0.92 + tone * 0.14), aa);
+  float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vTP.y));
+  pH = (course * 0.008 + joint * 0.004) * aa * dist;                           // tile lips + barrel joints
+  pR = 0.7 + 0.12 * tone + 0.1 * (1.0 - course);
 }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + PBR_ROUGHNESS)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + PBR_NORMAL)
   }
   m.customProgramCacheKey = () => 'pavilion-tiles'
   return m
 }
 
+/** painted render (stucco): fine grain relief, roughness variation, grime rising from the base (object-local y) */
+function renderMaterial(color: string, roughness: number, key: string) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness })
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRP; varying float vRY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 rLP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nrLP = instanceMatrix * rLP;\n#endif\nvRP = (modelMatrix * rLP).xyz; vRY = rLP.y;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRP; varying float vRY;\n' + PBR_COMMON)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float g = pbrFbm(vRP * 6.0), blot = pbrFbm(vRP * 0.7);
+float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vRP.y + vRP.x));
+float grime = (1.0 - smoothstep(0.0, 0.9, vRY + (blot - 0.5) * 0.4)) * 0.16;   // splash-back at the foot
+diffuseColor.rgb *= (0.95 + 0.08 * blot) * (1.0 - grime);
+float pH = g * 0.0012 * dist; float pR = ${roughness.toFixed(2)} + 0.06 * (g - 0.5) - grime * 0.2;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + PBR_ROUGHNESS)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + PBR_NORMAL)
+  }
+  m.customProgramCacheKey = () => key
+  return m
+}
+
 export function pavilionMaterials() {
   return {
-    wall: new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.9 }),
+    wall: renderMaterial(C.wall, 0.9, 'pavilion-render-wall'),
     trim: new THREE.MeshStandardMaterial({ color: C.trim, roughness: 0.75 }),
-    loggia: new THREE.MeshStandardMaterial({ color: C.loggia, roughness: 0.95 }),
+    loggia: renderMaterial(C.loggia, 0.95, 'pavilion-render-loggia'),
     roof: tileMaterial(),
     frame: new THREE.MeshStandardMaterial({ color: C.frame, roughness: 0.6 }),
     glass: new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.12, metalness: 0.2, envMapIntensity: 0.6 }),
