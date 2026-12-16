@@ -1,4 +1,5 @@
 import type { LifesavingOptions } from './lifesaving'
+import type { Plant } from './vegetation'
 
 /**
  * Placement example for a Sydney surf beach (local coordinates, metres). The pavilion stands on a terrace at promenade
@@ -18,4 +19,11 @@ export const BEACH_EXAMPLE = {
     windDir: [1, -0.35],
   } satisfies LifesavingOptions,
   sand: { from: 13, to: WATER_Z + 4, width: 160 },
+  /** plants on the terrace / promenade level (group placed at y = PROM_H); deterministic */
+  plants: [
+    ...[40, 52, 64, 76].flatMap((x) => [-1, 1].map((s) => ({ x: s * x, z: 3, species: 'norfolk', scale: 0.95 + ((x * 7) % 5) * 0.04 }))),   // pine row beside the pavilion
+    ...[-1, 1].map((s) => ({ x: s * 8.5, z: 11.2, species: 'palm', scale: 1.0 })),                                                       // palms flanking the entrance
+    ...[-1, 1].flatMap((s) => [12, 16, 20, 24, 28].map((x) => ({ x: s * x, z: 10.7, species: 'shrub', scale: 0.8, yaw: x }))),          // planting strip on the promenade's land edge
+    ...[-60, -42, -24, -8, 10, 26, 44, 62].map((x, i) => ({ x, z: -12.5 + (i % 2) * 0.8, species: 'gum', scale: 0.85 + (i % 3) * 0.08, yaw: i })), // gums behind
+  ] as Plant[],
 }
