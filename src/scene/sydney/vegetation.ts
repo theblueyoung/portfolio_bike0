@@ -99,7 +99,10 @@ export function nearGeometry(s: Species) {
 export function farGeometry(s: Species) {
   const r = rng(SPECIES.indexOf(s) + 101)
   const parts: THREE.BufferGeometry[] = []
-  if (s === 'gum') { parts.push(paint(new THREE.CylinderGeometry(0.2, 0.35, 6, 4).translate(0, 3, 0), '#d9d2c4')); parts.push(paint(new THREE.OctahedronGeometry(3.6, 0).scale(1, 0.7, 1).translate(0, 9, 0), '#7f9a84', 0.06, r)) }
+  if (s === 'gum') { // trunk + three canopy clumps at the near model's branch tips, so the silhouette survives the LOD swap
+    parts.push(paint(new THREE.CylinderGeometry(0.16, 0.38, 8.6, 4, 1, true).translate(0, 4.3, 0), '#d9d2c4'))
+    for (const [x, y, z] of [[-2.2, 8.9, 0.8], [2.4, 9.7, -0.6], [0.4, 10.9, 1.6]]) parts.push(paint(new THREE.OctahedronGeometry(2.3, 0).scale(1, 0.62, 1).rotateY(x).translate(x, y, z), '#7f9a84', 0.06, r))
+  }
   else if (s === 'norfolk') { parts.push(paint(new THREE.CylinderGeometry(0.1, 0.35, 6, 4).translate(0, 3, 0), '#6b5446')); parts.push(paint(new THREE.ConeGeometry(3.3, 16, 6, 1).translate(0, 13.5, 0), '#2f5a40', 0.05, r)) }
   else if (s === 'palm') { parts.push(paint(new THREE.CylinderGeometry(0.45, 0.55, 8, 4).translate(0, 4, 0), '#8a7660')); parts.push(paint(new THREE.ConeGeometry(4.2, 1.8, 6, 1).rotateX(Math.PI).translate(0, 8.6, 0), '#4c7a45')) }
   else parts.push(paint(new THREE.OctahedronGeometry(0.9, 0).scale(1, 0.6, 1).translate(0, 0.5, 0), '#5f7b4e'))
@@ -200,6 +203,26 @@ export function scatter(o: { seed: number; area: { x0: number; x1: number; z0: n
       if (out.some((p) => Math.hypot(p.x - x, p.z - z) < Math.max(sp[s], sp[p.species]) * (p.species === s ? 1 : 0.6))) continue
       const [h0, h1] = HEIGHT[s]
       out.push({ x, z, species: s, scale: (h0 + r() * (h1 - h0)) / BASE_H[s], yaw: r() * Math.PI * 2 }); got++
+    }
+  }
+  return out
+}
+
+/**
+ * Street trees along a curve (e.g. the nature strip between kerb and footpath): one plant every `spacing` m on each
+ * requested side at `offset` m from the centre line, jittered, skipping exclusion circles (light poles, driveways).
+ */
+export function plantsAlong(curve: THREE.Curve<THREE.Vector3>, o: { offset: number; spacing: number; species: Species; sides?: (1 | -1)[]; seed?: number; jitter?: number; avoid?: { x: number; z: number; r: number }[]; margin?: number }) {
+  const r = rng(o.seed ?? 1), out: Plant[] = [], L = curve.getLength(), j = o.jitter ?? 0.25
+  const [h0, h1] = HEIGHT[o.species]
+  for (const side of o.sides ?? [1, -1]) {
+    for (let s = (o.margin ?? o.spacing / 2) + (side > 0 ? 0 : o.spacing / 2); s < L - (o.margin ?? o.spacing / 2); s += o.spacing) {
+      const u = (s + (r() - 0.5) * 2 * j * o.spacing) / L
+      const p = curve.getPointAt(THREE.MathUtils.clamp(u, 0, 1)), t = curve.getTangentAt(THREE.MathUtils.clamp(u, 0, 1)).setY(0).normalize()
+      const x = p.x - t.z * side * o.offset, z = p.z + t.x * side * o.offset
+      const scale = (h0 + r() * (h1 - h0)) / BASE_H[o.species], yaw = r() * Math.PI * 2
+      if (o.avoid?.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue
+      out.push({ x, z, species: o.species, scale, yaw })
     }
   }
   return out

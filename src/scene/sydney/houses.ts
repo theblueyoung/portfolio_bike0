@@ -222,18 +222,20 @@ function patternMaterial(kind: 'wall' | 'roof') {
     float col = fract(along / 0.45 + floor(row) * 0.5);
     float mortar = max(1.0 - smoothstep(0.0, 0.08, min(rr, 1.0 - rr)), 1.0 - smoothstep(0.0, 0.03, min(col, 1.0 - col)));
     float tone = fract(sin(dot(floor(vec2(along / 0.45 + floor(row) * 0.5, row)), vec2(12.99, 78.23))) * 43758.55);
-    diffuseColor.rgb *= (0.9 + tone * 0.16);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), mortar * 0.55);
+    float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along / 0.45)));   // fade to the mean when a course spans < ~3 px (moiré)
+    diffuseColor.rgb *= mix(0.98, 0.9 + tone * 0.16, aa);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), mix(0.12, mortar * 0.55, aa));
   } else if (p == 2.0) {     // weatherboards: 0.2 m boards, shadow under each lap
-    float b = fract(vHP.y / 0.2);
-    diffuseColor.rgb *= 0.86 + 0.14 * smoothstep(0.0, 0.25, b);
+    float b = fract(vHP.y / 0.2); float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(vHP.y / 0.2));
+    diffuseColor.rgb *= mix(0.975, 0.86 + 0.14 * smoothstep(0.0, 0.25, b), aa);
   } else if (p == 3.0) {     // terracotta tiles: courses + staggered barrels
     float row = vHP.y * 3.4; float fr = fract(row);
     float joint = smoothstep(0.0, 0.1, abs(fract(along * 4.0 + floor(row) * 0.5) - 0.5) * 2.0);
-    diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 0.2, fr)) * mix(0.84, 1.0, joint);
+    float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along * 4.0)));
+    diffuseColor.rgb *= mix(0.93, mix(0.74, 1.0, smoothstep(0.0, 0.2, fr)) * mix(0.84, 1.0, joint), aa);
   } else if (p == 4.0) {     // corrugated iron: ribs running down the slope
-    float rib = 0.5 + 0.5 * sin(along * 6.2831 / 0.19);
-    diffuseColor.rgb *= 0.86 + 0.16 * rib;
+    float rib = 0.5 + 0.5 * sin(along * 6.2831 / 0.19); float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(along / 0.19));
+    diffuseColor.rgb *= mix(0.94, 0.86 + 0.16 * rib, aa);
   }
 }`)
   }
@@ -287,6 +289,10 @@ export function buildHouses(o: HouseOptions, mats: HouseMaterials = houseMateria
 }
 
 /** lots along a curve (street frontage facing the curve), alternating styles by seed */
+/**
+ * Lots along a street curve, front walls facing it. `setback` is measured from the curve (the road centre line) to the
+ * front wall — with the street kit pass `streetLayout(o).half` + footpath/verge + front garden (e.g. half + 7).
+ */
 export function lotsAlong(curve: THREE.Curve<THREE.Vector3>, opts: { side: 1 | -1; setback: number; spacing: number; seed?: number; styles?: HouseStyle[] }) {
   const L = curve.getLength(), out: Lot[] = []
   const r = rng(opts.seed ?? 1)

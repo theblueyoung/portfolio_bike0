@@ -154,11 +154,13 @@ if (vUp > 0.9) {
   vec2 q = vPW.xz / 1.2; vec2 c = fract(q); vec2 d = min(c, 1.0 - c);
   float seam = 1.0 - smoothstep(0.0, 0.025, min(d.x, d.y));
   float tone = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
-  diffuseColor.rgb *= (0.96 + tone * 0.06) * (1.0 - seam * 0.18);
+  float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(q.x), fwidth(q.y)));
+  diffuseColor.rgb *= mix(0.98, (0.96 + tone * 0.06) * (1.0 - seam * 0.18), aa);
 } else {
   // sandstone courses on the wall faces
   float course = fract(vPW.y / 0.4);
-  diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.06, min(course, 1.0 - course))) * 0.15;
+  float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(vPW.y / 0.4));
+  diffuseColor.rgb *= mix(0.985, 1.0 - (1.0 - smoothstep(0.0, 0.06, min(course, 1.0 - course))) * 0.15, aa);
 }`)
   }
   m.customProgramCacheKey = () => 'promenade-structure'

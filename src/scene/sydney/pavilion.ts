@@ -111,7 +111,8 @@ function tileMaterial() {
   float along = (abs(vNormal.x) > abs(vNormal.z) ? vTP.z : vTP.x) * 4.2 + floor(row) * 0.5; // staggered barrel joints
   float joint = smoothstep(0.0, 0.08, abs(fract(along) - 0.5) * 2.0);
   float tone = fract(sin(dot(floor(vec2(along, row)), vec2(12.9898, 78.233))) * 43758.5453);
-  diffuseColor.rgb *= mix(0.72, 1.0, course) * mix(0.82, 1.0, joint) * (0.92 + tone * 0.14);
+  float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along)));          // fade to the mean when a course spans < ~3 px (moiré)
+  diffuseColor.rgb *= mix(0.86, mix(0.72, 1.0, course) * mix(0.82, 1.0, joint) * (0.92 + tone * 0.14), aa);
 }`)
   }
   m.customProgramCacheKey = () => 'pavilion-tiles'
