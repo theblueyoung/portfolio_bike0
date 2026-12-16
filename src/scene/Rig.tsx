@@ -9,6 +9,8 @@ import { stepStance } from './rider/motion'
 import { speedMul, pointAt, tangentAt, UP, SPEED_SCALE, T_END, tAtZ } from './path'
 import { skyUniforms } from './Sky'
 import { facadeUniforms, groundMaterial, SUN_DIR } from './materials'
+import { snapShadowCentre } from './shadowSnap'
+const _snap = new THREE.Vector3()
 import { INTRO } from '../config/intro'
 
 /** Intro blend (1 = opening shot, 0 = ride camera), tweened by GSAP on Start. */
@@ -120,8 +122,9 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     facadeUniforms.uSky.value.copy(env.sky); facadeUniforms.uNight.value = 0.28 + 0.25 * THREE.MathUtils.smoothstep(env.fogFar, 300, 600)
     groundMaterial.color.copy(env.ground)
     if (sun.current) { // one sun for the whole journey; the shadow frustum follows the bike
-      sun.current.position.copy(s.p).addScaledVector(SUN_DIR, 90)
-      sun.current.target.position.copy(s.p); sun.current.target.updateMatrixWorld()
+      const sc = sun.current.shadow.camera, c = snapShadowCentre(s.p, SUN_DIR, (sc.right - sc.left) / sun.current.shadow.mapSize.x, _snap) // texel-snapped: no shadow shimmer while riding
+      sun.current.position.copy(c).addScaledVector(SUN_DIR, 90)
+      sun.current.target.position.copy(c); sun.current.target.updateMatrixWorld()
     }
     // debug-only free camera for art-direction screenshots: window.__shot = { pos, look, fov }
     const shot = (window as unknown as { __shot?: { pos: number[]; look: number[]; fov?: number } }).__shot
