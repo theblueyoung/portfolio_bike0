@@ -105,9 +105,14 @@ export default function StreetFurniture({ items, avoid, exclude }: { items?: Fur
       tex: [terrazzoTex, gratTex],
     }
   }, [])
-  useEffect(() => () => { mats.tex.forEach((t) => t.dispose()) }, [mats])
+  // textures, materials and geometries go to <instancedMesh args>, which R3F does not dispose: free them on unmount
+  useEffect(() => () => {
+    mats.tex.forEach((t) => t.dispose())
+    ;[mats.wood, mats.steel, mats.terrazzo, mats.shrub, mats.grating].forEach((m) => m.dispose())
+  }, [mats])
 
   const geo = useMemo(() => ({ box: new THREE.BoxGeometry(1, 1, 1), blob: new THREE.IcosahedronGeometry(0.5, 1) }), [])
+  useEffect(() => () => { geo.box.dispose(); geo.blob.dispose() }, [geo])
 
   const L = useMemo(() => {
     const wood: InstItem[] = [], steel: InstItem[] = [], terr: InstItem[] = [], shrub: InstItem[] = [], grat: InstItem[] = []

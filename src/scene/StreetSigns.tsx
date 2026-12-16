@@ -168,6 +168,10 @@ export default function StreetSigns() {
     box: new THREE.BoxGeometry(1, 1, 1),
     pole: new THREE.CylinderGeometry(0.5, 0.5, 1, 8),
   }), [])
+  // geometry / materials are handed to <instancedMesh args>, which R3F does not dispose: free them on unmount
+  useEffect(() => () => { geo.posters.forEach((g) => g.dispose()); geo.box.dispose(); geo.pole.dispose() }, [geo])
+  useEffect(() => () => posterMat.dispose(), [posterMat])
+  useEffect(() => () => metal.dispose(), [metal])
 
   const lists = useMemo(() => {
     const posters: InstItem[][] = POSTERS.map(() => [])
