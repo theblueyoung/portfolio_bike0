@@ -1,6 +1,7 @@
 import { Suspense, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
+import { FOG_EXP2_K } from './env'
 import World from './World'
 import Sky from './Sky'
 import Jet from './Jet'
@@ -21,10 +22,10 @@ export default function Scene() {
       gl={{ antialias: QUALITY.antialias, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15 }}
       onCreated={() => setReady()}
     >
-      <fog attach="fog" args={['#f1d8bc', 35, QUALITY.fogFar]} />
+      <fogExp2 attach="fog" args={['#f1d8bc', FOG_EXP2_K / 230]} /> {/* density set per frame from the chapter (Rig) */}
       <Sky />
       <Jet />
-      <hemisphereLight args={['#cfe0f5', '#c7a57c', 0.8]} />
+      <hemisphereLight args={['#cfe0f5', '#c7a57c', 0.6]} /> {/* sky fill 0.8 → 0.6: sunny-day shadow contrast (~0.36–0.43 of lit) */}
       <directionalLight ref={sun} intensity={2.7} color={SUN_COLOR} castShadow shadow-mapSize={[QUALITY.shadowMap, QUALITY.shadowMap]} shadow-bias={-0.0004} shadow-normalBias={0.04}
         shadow-camera-left={-50} shadow-camera-right={50} shadow-camera-top={50} shadow-camera-bottom={-50} shadow-camera-near={1} shadow-camera-far={220} />
       <directionalLight position={[30, 26, 90]} intensity={0.75} color="#ffe0bd" />

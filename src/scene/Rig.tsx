@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import gsap from 'gsap'
 import { journey, useUi } from '../store/journey'
 import { chapterIndexAt } from '../data/chapters'
-import { envAt } from './env'
+import { envAt, FOG_EXP2_K } from './env'
 import { stepStance } from './rider/motion'
 import { speedMul, pointAt, tangentAt, UP, SPEED_SCALE, T_END, tAtZ } from './path'
 import { skyUniforms } from './Sky'
@@ -21,6 +21,7 @@ const RIDE_ZOOM = 1.2
 const V_MAX = 0.05 * SPEED_SCALE // progress/s — constant world speed (~40 units/s) regardless of path length
 const STOP_ZONE = 0.04 // progress distance before the final stop where the bike eases to a halt
 const FRICTION = 2.4 // 1/s exponential decay of velocity when input stops
+export const REDUCED_EASE = 8 // 1/s: Reduced Motion eases to the input's distance and rests (~95 % in 0.37 s), no glide
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 
 /**
@@ -33,7 +34,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
   const s = useMemo(() => ({
     p: new THREE.Vector3(), t: new THREE.Vector3(), st: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(),
     dir: new THREE.Vector3(), pos: new THREE.Vector3(), look: new THREE.Vector3(),
-    dist: 0, height: 0, fov: 52, speed: 0, ch: -1, init: false,
+    dist: 0, height: 0, fov: 52, speed: 0, ch: -1, init: false, goal: -1,
   }), [])
   const started = useUi((u) => u.started)
 
@@ -55,8 +56,21 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
       journey.current = reduced ? journey.target : journey.current + (journey.target - journey.current) * damp(2.2, dt)
       if (Math.abs(journey.target - journey.current) < 2e-4) { journey.current = journey.target; journey.fast = false }
       journey.velocity = (journey.current - before) / Math.max(dt, 1e-4)
-      journey.impulse = 0
+      journey.impulse = 0; s.goal = -1
+    } else if (reduced) {
+      // Reduced Motion: no coasting. Each input moves the distance a normal coast would cover (impulse / FRICTION, so the
+      // same scroll gets you as far), eased to rest quickly at a capped speed. Pending distance is capped at one full coast.
+      const before = journey.current
+      if (s.goal < 0) s.goal = journey.current
+      const cap = V_MAX / FRICTION
+      s.goal = journey.current + Math.max(-cap, Math.min(cap, s.goal - journey.current + (journey.impulse / FRICTION) * speedMul(journey.current)))
+      s.goal = Math.max(0, Math.min(T_END, s.goal)); journey.impulse = 0
+      const maxStep = V_MAX * speedMul(journey.current) * dt // never faster than normal riding; short instead of slow-and-long
+      const step = Math.max(-maxStep, Math.min(maxStep, (s.goal - journey.current) * damp(REDUCED_EASE, dt)))
+      journey.current = Math.abs(s.goal - journey.current) < 1e-6 ? s.goal : journey.current + step
+      journey.velocity = (journey.current - before) / Math.max(dt, 1e-4)
     } else {
+      s.goal = -1
       const take = journey.impulse * damp(10, dt) // spread impulse over a few frames: no velocity steps
       journey.impulse -= take
       let v = journey.velocity + take
@@ -90,8 +104,10 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     const lerp = (a: number, b: number) => a + (b - a) * m
     const dist = lerp(env.dist + 0.9 + (reduced ? 0 : s.speed * 0.9), introDist)
     const height = lerp(env.height, INTRO.height)
-    s.dist += (dist - s.dist) * damp(m > 0.001 ? 8 : 3, dt)
-    s.height += (height - s.height) * damp(m > 0.001 ? 8 : 3, dt)
+    // Reduced Motion: camera distance / height / fov follow their targets directly (no drift after the instant intro cut);
+    // those targets already blend continuously with position between chapters, so nothing jumps while riding
+    s.dist = reduced ? dist : s.dist + (dist - s.dist) * damp(m > 0.001 ? 8 : 3, dt)
+    s.height = reduced ? height : s.height + (height - s.height) * damp(m > 0.001 ? 8 : 3, dt)
 
     // orbit around the bike: angle 0 = directly behind, (180° - frontAngle) = front-45°
     const orbit = INTRO.side * (Math.PI - (INTRO.frontAngleDeg * Math.PI) / 180) * m
@@ -111,13 +127,14 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     if (import.meta.env.DEV || location.search.includes('debug')) Object.assign(window as unknown as object, { __cam: camera, __scene: scene, __gl: gl, __tAtZ: tAtZ, __journey: journey })
 
     const pc = camera as THREE.PerspectiveCamera
-    s.fov += (lerp(env.fov + (reduced ? 0 : s.speed * 4), INTRO.fov) - s.fov) * damp(4, dt)
+    const fovGoal = lerp(env.fov + (reduced ? 0 : s.speed * 4), INTRO.fov)
+    s.fov = reduced ? fovGoal : s.fov + (fovGoal - s.fov) * damp(4, dt)
     pc.fov = s.fov; pc.updateProjectionMatrix()
 
     // ---------- environment
     gl.toneMappingExposure = 1.15 + 0.25 * Math.max(0, m) // intro face shot: a touch brighter so face/glasses/bag read
-    const fog = scene.fog as THREE.Fog
-    fog.color.copy(env.fog); fog.near = 35; fog.far = env.fogFar
+    const fog = scene.fog as THREE.FogExp2
+    fog.color.copy(env.fog); fog.density = (FOG_EXP2_K * env.fogK) / env.fogFar
     skyUniforms.uTop.value.copy(env.skyTop); skyUniforms.uHorizon.value.copy(env.sky)
     facadeUniforms.uSky.value.copy(env.sky); facadeUniforms.uNight.value = 0.28 + 0.25 * THREE.MathUtils.smoothstep(env.fogFar, 300, 600)
     groundMaterial.color.copy(env.ground)

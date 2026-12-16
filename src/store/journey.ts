@@ -31,3 +31,9 @@ export const useUi = create<UiState>((set) => ({
   setChapter: (chapter) => set({ chapter }),
   setScrolled: () => set({ scrolled: true }),
 }))
+
+// follow the OS setting live (it can be toggled mid-session): every consumer reads useUi.getState().reduced per frame
+if (typeof matchMedia !== 'undefined') {
+  const mq = matchMedia('(prefers-reduced-motion: reduce)')
+  mq.addEventListener?.('change', (e) => useUi.setState({ reduced: e.matches }))
+}

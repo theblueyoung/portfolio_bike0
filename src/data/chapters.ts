@@ -12,6 +12,7 @@ export interface Chapter {
   ground: string
   fog: string
   fogFar: number
+  fogK?: number // FogExp2 density multiplier for this chapter (default 1): >1 hazier, <1 clearer
   palette: string[]
   crown: string
   /** building height range, spacing between buildings */
@@ -25,7 +26,7 @@ const defs: Def[] = [
   { id: 'roots', z: 0, kind: 'city', sky: '#f6d5b2', skyTop: '#86aedb', ground: '#b4c48a', fog: '#f1d8bc', fogFar: 230,
     palette: ['#e8dcc8', '#d8c3a5', '#ede3d0', '#cdb79a'], crown: '#6f9f63', h: [5, 11], spacing: 11,
     cam: { dist: 5.4, height: 2.7, fov: 52 } },
-  { id: 'ambition', z: -150, kind: 'city', sky: '#f1cbaa', skyTop: '#7a9fd0', ground: '#a3aaa8', fog: '#e8cdb6', fogFar: 260,
+  { id: 'ambition', z: -150, kind: 'city', sky: '#f1cbaa', skyTop: '#7a9fd0', ground: '#a3aaa8', fog: '#e8cdb6', fogFar: 260, fogK: 0.85, /* tower skyline kept legible */
     palette: ['#8ea6c0', '#b9c6d4', '#6f87a3', '#dde4ec', '#a2b3c4'], crown: '#6a9a78', h: [16, 46], spacing: 9,
     cam: { dist: 6.2, height: 3.1, fov: 56, look: 2.4 } },
   { id: 'change', z: -335, kind: 'river', sky: '#ffc08c', skyTop: '#6b90c8', ground: '#97a37a', fog: '#f3c6a2', fogFar: 640,
@@ -40,10 +41,10 @@ const defs: Def[] = [
   { id: 'connection', z: -950, kind: 'city', sky: '#f0b98c', skyTop: '#6d8fcb', ground: '#bcab8c', fog: '#e8c4a0', fogFar: 320,
     palette: ['#e89a58', '#dcb575', '#cf8a70', '#f0dfbc'], crown: '#93a85f', h: [6, 16], spacing: 7,
     cam: { dist: 5.0, height: 2.5, fov: 54 } },
-  { id: 'identity', z: -1130, kind: 'palace', sky: '#f1cfae', skyTop: '#80a6d3', ground: '#c6b898', fog: '#ebd3b8', fogFar: 260,
+  { id: 'identity', z: -1130, kind: 'palace', sky: '#f1cfae', skyTop: '#80a6d3', ground: '#c6b898', fog: '#ebd3b8', fogFar: 260, fogK: 0.85, /* palace hills keep their outline */
     palette: ['#b5524a', '#8b6b4a', '#d8c6a4'], crown: '#5f8f5a', h: [3, 6], spacing: 16,
     cam: { dist: 6.0, height: 3.0, fov: 50, look: 1.8 } },
-  { id: 'beyond', z: -1290, kind: 'harbor', sky: '#c4e8f0', skyTop: '#5aaee0', ground: '#4fb3c7', fog: '#cdeaf0', fogFar: 320,
+  { id: 'beyond', z: -1290, kind: 'harbor', sky: '#c4e8f0', skyTop: '#5aaee0', ground: '#4fb3c7', fog: '#cdeaf0', fogFar: 320, fogK: 0.75, /* clear harbour air: keeps water / Opera House colour */
     palette: ['#f4f4f0', '#dfe9ee'], crown: '#6fbf8a', h: [3, 8], spacing: 22,
     cam: { dist: 6.8, height: 3.3, fov: 58, look: 1.7 } },
   { id: 'mywork', z: -1480, kind: 'harbor', sky: '#d9eef4', skyTop: '#7fc0e6', ground: '#8cc9d6', fog: '#dcf0f5', fogFar: 300,
