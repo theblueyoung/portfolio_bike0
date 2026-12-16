@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { publishedProjects, type Localized } from '../data/projects'
 import { useHash, go, clearHash } from '../hooks/useHash'
@@ -18,16 +18,25 @@ export default function Works() {
   const open = hash.startsWith('#works')
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && clearHash(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
   const dlg = useDialogFocus<HTMLDivElement>(open, hash)
-  if (!open) return null
-  const id = hash.slice('#works-'.length)
+  const id = open ? hash.slice('#works-'.length) : ''
   const project = list.find((p) => p.id === id)
+  // detail → list (Back button or browser back): focus the card that opened the detail, not the top of the dialog.
+  // Declared after useDialogFocus, so it runs after the hook's "focus the dialog on view change".
+  const lastCard = useRef<string | null>(null)
+  useEffect(() => {
+    if (!open) { lastCard.current = null; return }
+    if (project) { lastCard.current = project.id; return }
+    if (lastCard.current) dlg.current?.querySelector<HTMLElement>(`[data-id="${lastCard.current}"]`)?.focus()
+    lastCard.current = null
+  }, [open, project, dlg])
+  if (!open) return null
   const L = (p: typeof list[number]): Localized => p.content[lang] ?? p.content.en
 
   return (
     <div ref={dlg} className="works" role="dialog" aria-modal="true" aria-label={project ? L(project).title : t('works')} tabIndex={-1}>
       <div className="works-top">
-        {project ? <button className="ghost" onClick={() => go('#works')}>← {t('back')}</button> : <h2>{t('works')}</h2>}
-        <button className="ghost" onClick={clearHash}>{t('close')} ✕</button>
+        {project ? <button className="ghost" onClick={() => go('#works')}><span aria-hidden>←</span> {t('back')}</button> : <h2>{t('works')}</h2>}
+        <button className="ghost" onClick={clearHash}>{t('close')} <span aria-hidden>✕</span></button>
       </div>
       {!project ? (
         <>
@@ -36,7 +45,7 @@ export default function Works() {
           </div>
           <div className="grid">
             {list.filter((p) => cat === 'all' || p.category === cat).map((p) => (
-              <button key={p.id} className="card" onClick={() => go(`#works-${p.id}`)}>
+              <button key={p.id} data-id={p.id} className="card" onClick={() => go(`#works-${p.id}`)}>
                 <img src={asset(p.cover)} alt="" />
                 <span className="eyebrow">{p.category}</span>
                 <strong>{L(p).title}</strong>
@@ -51,11 +60,11 @@ export default function Works() {
           <span className="eyebrow">{project.category} · {project.tags.join(' · ')}</span>
           <h1>{L(project).title}</h1>
           <p className="lead">{L(project).summary}</p>
-          {project.video ? <video src={asset(project.video)} controls playsInline /> : <img className="hero" src={asset(project.cover)} alt="" />}
+          {project.video ? <video src={asset(project.video)} controls playsInline /> : <img className="hero" src={asset(project.cover)} alt={t('coverAlt', { title: L(project).title })} />}
           <p>{L(project).body}</p>
-          <div className="gallery">{project.gallery.map((g) => <img key={g} src={asset(g)} alt="" />)}</div>
+          <div className="gallery">{project.gallery.map((g, i, all) => <img key={g} src={asset(g)} alt={t('galleryAlt', { title: L(project).title, n: i + 1, total: all.length })} />)}</div>
           <div className="links">
-            {Object.entries(project.links).map(([k, v]) => <a key={k} className="ghost" href={v} target="_blank" rel="noreferrer">{k} ↗</a>)}
+            {Object.entries(project.links).map(([k, v]) => <a key={k} className="ghost" href={v} target="_blank" rel="noreferrer">{k} <span aria-hidden>↗</span><span className="sr">{t('newTab')}</span></a>)}
           </div>
         </article>
       )}

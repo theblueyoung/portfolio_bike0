@@ -24,5 +24,8 @@
   "explore": "작업 보기",
   "scrollCue": "스크롤",
   "scrollCueLabel": "스크롤하여 달리기",
-  "hintKeys": "스크롤 · ↑ ↓ 키"
+  "hintKeys": "스크롤 · ↑ ↓ 키",
+  "coverAlt": "{{title}} 대표 이미지",
+  "galleryAlt": "{{title}} 이미지 {{n}}/{{total}}",
+  "newTab": "(새 탭에서 열림)"
 }

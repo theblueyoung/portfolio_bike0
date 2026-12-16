@@ -26,7 +26,7 @@ export default function Sections() {
     <div ref={dlg} className="works section" role="dialog" aria-modal="true" aria-labelledby="section-title" tabIndex={-1}>
       <div className="works-top">
         <h2 id="section-title">{t(`content:${id}.title`)}</h2>
-        <button className="ghost" onClick={clearHash}>{t('ui:close')} ✕</button>
+        <button className="ghost" onClick={clearHash}>{t('ui:close')} <span aria-hidden>✕</span></button>
       </div>
       <article className="detail">
         {id === 'about' && <>
@@ -41,10 +41,10 @@ export default function Sections() {
         {id === 'contact' && <>
           <p className="lead">{t('content:contact.body')}</p>
           <p><span className="eyebrow">{t('ui:email')}</span><br /><strong>{t('content:contact.email')}</strong></p>
-          <div className="links">{arr<Link>('links').map((l) => <a key={l.label} className="ghost" href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</div>
+          <div className="links">{arr<Link>('links').map((l) => <a key={l.label} className="ghost" href={l.url} target="_blank" rel="noreferrer">{l.label} <span aria-hidden>↗</span><span className="sr">{t('ui:newTab')}</span></a>)}</div>
         </>}
         <p className="note">{t('ui:placeholderNote')}</p>
-        <div className="links"><button className="ghost" onClick={() => go('#works')}>{t('ui:works')} →</button></div>
+        <div className="links"><button className="ghost" onClick={() => go('#works')}>{t('ui:works')} <span aria-hidden>→</span></button></div>
       </article>
     </div>
   )

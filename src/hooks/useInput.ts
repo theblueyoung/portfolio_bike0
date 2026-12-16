@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isOverlayTarget } from '../ui/a11y'
 import { journey, useUi } from '../store/journey'
 import { SPEED_SCALE } from '../scene/path'
 
@@ -36,9 +37,12 @@ export function useInput(enabled: boolean) {
       journey.impulse += dv
       if (!useUi.getState().scrolled) useUi.getState().setScrolled()
     }
-    const wheel = (e: WheelEvent) => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY; push(Math.max(-400, Math.min(400, dy)) * WHEEL_K) }
+    // input that starts on an overlay (works / sections / menu) is theirs: native scrolling, no ride. App also disables
+    // this hook while an overlay is open; the guard keeps that true for any overlay added later.
+    const wheel = (e: WheelEvent) => { if (isOverlayTarget(e.target)) return; e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY; push(Math.max(-400, Math.min(400, dy)) * WHEEL_K) }
     let ty = 0
     let samples: TouchSample[] = []
+    let skip = false // current gesture is not the ride's: started on an overlay, or became a pinch-zoom (two fingers)
     let raf = 0
     const stopFeed = () => { if (raf) cancelAnimationFrame(raf); raf = 0 }
     const feed = (total: number) => {
@@ -52,17 +56,24 @@ export function useInput(enabled: boolean) {
       }
       raf = requestAnimationFrame(step)
     }
-    const ts = (e: TouchEvent) => { stopFeed(); ty = e.touches[0].clientY; samples = [{ t: e.timeStamp, y: ty }] }
+    const ts = (e: TouchEvent) => {
+      if (e.touches.length > 1) { skip = true; samples = []; return } // second finger down: let the browser zoom
+      skip = isOverlayTarget(e.target); if (skip) return
+      stopFeed(); ty = e.touches[0].clientY; samples = [{ t: e.timeStamp, y: ty }]
+    }
     const tm = (e: TouchEvent) => {
+      if (skip || e.touches.length > 1) { skip = true; return } // no preventDefault: native scroll / pinch-zoom
       e.preventDefault(); const y = e.touches[0].clientY; push((ty - y) * TOUCH_K); ty = y
       samples.push({ t: e.timeStamp, y }); if (samples.length > 24) samples.shift()
     }
     const te = (e: TouchEvent) => {
       if (e.touches.length) return
+      if (skip) { skip = false; samples = []; return }
       const px = flickPx(samples, e.timeStamp, useUi.getState().reduced); samples = []
       if (px && useUi.getState().started && !journey.fast) feed(px * TOUCH_K) // only once riding; never fights a Skip/jump
     }
     const key = (e: KeyboardEvent) => {
+      if (isOverlayTarget(e.target)) return // arrows / space scroll the focused overlay
       if (['ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); push(KEY_DV) }
       else if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); push(-KEY_DV) }
     }

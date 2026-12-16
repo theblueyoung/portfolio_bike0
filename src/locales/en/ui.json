@@ -24,5 +24,8 @@
   "explore": "Explore works",
   "scrollCue": "SCROLL",
   "scrollCueLabel": "Scroll to ride",
-  "hintKeys": "Scroll · ↑ ↓ keys"
+  "hintKeys": "Scroll · ↑ ↓ keys",
+  "coverAlt": "{{title}} — cover image",
+  "galleryAlt": "{{title}} — image {{n}} of {{total}}",
+  "newTab": "(opens in a new tab)"
 }

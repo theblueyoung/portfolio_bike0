@@ -1,10 +1,17 @@
 import { useEffect, useRef } from 'react'
+import { openerFor, returnTarget } from '../ui/a11y'
+
+// opener handed from an overlay that just closed to one that opens right after it
+let handoff: Element | null = null
+// each open overlay's opener, so an overlay opened from inside another one can inherit it
+const openers = new WeakMap<Element, Element | null>()
 
 /**
  * Focus management for the modal overlays (sections / works):
  * - on open (and whenever `view` changes, e.g. list → project) focus the dialog itself, so screen readers announce it
  * - Tab / Shift+Tab stay inside the dialog
- * - on close, focus goes back to where it was (or to the menu button if that element is gone, e.g. a menu item)
+ * - on close, focus goes back to the element that opened it — across overlay hand-offs (About → Works) too — or to the
+ *   menu button if that element is gone (e.g. a menu item, or a deep link with no opener)
  */
 export function useDialogFocus<T extends HTMLElement>(open: boolean, view: string) {
   const ref = useRef<T>(null)
@@ -12,7 +19,10 @@ export function useDialogFocus<T extends HTMLElement>(open: boolean, view: strin
 
   useEffect(() => {
     if (!open) return
-    back.current = document.activeElement
+    const a = document.activeElement, host = a?.closest('[role="dialog"]')
+    back.current = openerFor(a, document.body, handoff, host && host !== ref.current ? (openers.get(host) ?? null) : undefined)
+    handoff = null
+    if (ref.current) openers.set(ref.current, back.current)
     const trap = (e: KeyboardEvent) => {
       const root = ref.current
       if (e.key !== 'Tab' || !root) return
@@ -26,11 +36,13 @@ export function useDialogFocus<T extends HTMLElement>(open: boolean, view: strin
     window.addEventListener('keydown', trap)
     return () => {
       window.removeEventListener('keydown', trap)
-      const b = back.current as HTMLElement | null
+      const b = back.current
+      handoff = b // if another overlay mounts in this same commit, it inherits the opener
       requestAnimationFrame(() => {
+        handoff = null
         if (document.activeElement && document.activeElement !== document.body) return // another overlay took focus
-        if (b && b.isConnected && b !== document.body) b.focus()
-        else document.querySelector<HTMLElement>('.burger')?.focus()
+        const to = returnTarget(b, document.body, document.querySelector('.burger')) as HTMLElement | null
+        to?.focus()
       })
     }
   }, [open])

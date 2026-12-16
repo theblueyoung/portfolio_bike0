@@ -1,7 +1,7 @@
 :root { --ink: #1b1a1f; --paper: #fbf7ef; --accent: #e9496d; --glass: rgba(251,247,239,.82); }
 * { box-sizing: border-box; margin: 0; }
 html, body, #root { height: 100%; overflow: hidden; background: #f4dcbc; color: var(--ink); }
-body { font-family: 'Inter Variable', 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; /* Latin: Inter, Hangul: Pretendard (unicode-range fallback) */ -webkit-font-smoothing: antialiased; overscroll-behavior: none; touch-action: none; }
+body { font-family: 'Inter Variable', 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; /* Latin: Inter, Hangul: Pretendard (unicode-range fallback) */ -webkit-font-smoothing: antialiased; overscroll-behavior: none; touch-action: pinch-zoom; } /* one-finger drags drive the ride (JS); two-finger pinch-zoom stays with the browser */
 html[lang='en'] body { letter-spacing: -0.01em; line-height: 1.5; }
 html[lang='ko'] body { letter-spacing: -0.02em; line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
@@ -31,11 +31,11 @@ html[lang='ko'] .hud-chapter h2 { letter-spacing: -.04em; line-height: 1.2; }
 @keyframes bob { 50% { transform: translate(-50%, 6px) } }
 .progress { position: fixed; left: clamp(16px, 4vw, 56px); right: clamp(16px, 4vw, 56px); bottom: max(22px, env(safe-area-inset-bottom)); height: 3px; background: rgba(27,26,31,.18); z-index: 10; border-radius: 3px; }
 .progress .bar { height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); border-radius: 3px; }
-.progress .dot { position: absolute; top: -9px; width: 21px; height: 21px; transform: translateX(-50%); display: grid; place-items: center; border-radius: 50%; }
+.progress .dot { position: absolute; top: -20.5px; width: 24px; height: 44px; transform: translateX(-50%); display: grid; place-items: center; border-radius: 50%; }
 .progress .dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid rgba(27,26,31,.35); transition: transform .25s; }
 .progress .dot.on::before { background: var(--accent); border-color: var(--accent); }
 .progress .dot.cur::before { transform: scale(1.5); box-shadow: 0 0 0 4px rgba(233,73,109,.22); }
-.progress .dot span { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.progress .dot span { position: absolute; bottom: 37.5px; left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .progress .dot:hover span, .progress .dot:focus-visible span { opacity: 1; }
 .progress .dot:first-child span, .progress .dot:last-child span { transform: none; }
 
@@ -43,7 +43,7 @@ html[lang='ko'] .hud-chapter h2 { letter-spacing: -.04em; line-height: 1.2; }
 .sign3d-n { font-size: 11px; font-weight: 700; color: var(--accent); }
 .sign3d strong { font-size: 22px; letter-spacing: -.02em; } .sign3d em { font-size: 12px; font-style: normal; opacity: .65; }
 
-.works { position: fixed; inset: 0; z-index: 40; background: var(--paper); overflow-y: auto; padding: clamp(20px, 5vw, 64px); touch-action: pan-y; animation: rise .4s both; }
+.works { position: fixed; inset: 0; z-index: 40; background: var(--paper); overflow-y: auto; padding: clamp(20px, 5vw, 64px); touch-action: pan-y pinch-zoom; animation: rise .4s both; }
 .works-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; padding-right: 168px; } /* clears the EN/KR toggle, which stays on top of overlays */
 .works-top h2 { font-size: clamp(28px, 4vw, 44px); letter-spacing: -.03em; }
 .works .ghost { background: #efe8d8; }
@@ -67,11 +67,11 @@ html[lang='ko'] .hud-chapter h2 { letter-spacing: -.04em; line-height: 1.2; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-.portfolio-nav { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 12; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: min(760px, calc(100vw - 32px)); }
+.portfolio-nav { position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 12; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: min(760px, calc(100vw - 32px)); }
 .portfolio-nav .ghost.on { background: var(--ink); color: #fff; }
 .facts { display: grid; gap: 10px; } .facts div { display: grid; grid-template-columns: 8em 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(27,26,31,.12); } .facts dt { opacity: .6; font-size: 13px; }
 .points { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } .points > div { display: grid; gap: 6px; align-content: start; } .points strong { font-size: 20px; letter-spacing: -.02em; } .points ul { padding-left: 18px; display: grid; gap: 4px; }
-@media (max-width: 720px) { .portfolio-nav { bottom: 40px; } .facts div { grid-template-columns: 6.5em 1fr; } }
+@media (max-width: 720px) { .portfolio-nav { bottom: 52px; } .facts div { grid-template-columns: 6.5em 1fr; } }
 .hud-chapter::before { content: ''; position: absolute; z-index: -1; inset: -28px -48px -28px -40px; background: radial-gradient(ellipse at 30% 45%, rgba(251,247,239,.62), rgba(251,247,239,0) 72%); pointer-events: none; }
 
 /* ---- Seoul → Sydney film transition */
@@ -95,7 +95,7 @@ html[lang='ko'] .syd-card em { letter-spacing: .08em; }
 .hud-chapter .eyebrow { transition: opacity .4s; } .hud-chapter.compact .eyebrow { opacity: .85; }
 .ghost.on { background: var(--ink); color: #fff; }
 .menu-scrim { position: fixed; inset: 0; z-index: 25; background: rgba(27,26,31,.28); backdrop-filter: blur(3px); display: flex; justify-content: flex-end; animation: rise .25s both; }
-.menu { width: min(380px, 100%); height: 100%; overflow-y: auto; padding: 84px 24px 28px; background: var(--paper); display: grid; gap: 14px; align-content: start; touch-action: pan-y; }
+.menu { width: min(380px, 100%); height: 100%; overflow-y: auto; padding: 84px 24px 28px; background: var(--paper); display: grid; gap: 14px; align-content: start; touch-action: pan-y pinch-zoom; }
 .menu h3 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin-top: 8px; } html[lang='ko'] .menu h3 { letter-spacing: .06em; }
 .menu ol { list-style: none; padding: 0; display: grid; gap: 2px; }
 .menu ol button { width: 100%; display: flex; gap: 14px; align-items: baseline; text-align: left; padding: 10px 12px; border-radius: 12px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
@@ -151,3 +151,12 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
   .works-top > .ghost:last-child { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 46; width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 0; display: grid; place-content: center; background: rgba(27,26,31,.55); color: #fff; }
   .works-top > .ghost:last-child::before { content: '✕'; font-size: 16px; }
 }
+
+/* ---- touch targets ≥ 44 × 44 px (WCAG 2.5.5). Exception: the progress dots are 24 × 44 — at 360 px the chapters sit
+   25 px apart, so wider boxes would overlap; they meet the 24 px minimum (2.5.8) and the menu offers the same jumps
+   with full-size targets. */
+.ghost, .chip { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .3em; }
+.lang { padding: 0; } .lang button { min-width: 44px; min-height: 44px; }
+.link { min-height: 44px; display: inline-flex; align-items: center; }
+/* screen-reader-only text (e.g. "opens in a new tab") */
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
