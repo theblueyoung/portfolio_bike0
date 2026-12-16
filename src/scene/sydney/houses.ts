@@ -1,0 +1,312 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+/**
+ * Australian suburban houses — three generic Sydney types with seeded variation (no real addresses or replicas):
+ *   federation   red/brown brick bungalow, terracotta hip roof with a projecting front gable bay, white timber verandah
+ *   weatherboard painted board cottage on stumps, corrugated-iron gable roof, full-width verandah, picket fence
+ *   terrace      narrow two-storey row house, rendered or brick, parapet + cornice, lace balcony over a ground verandah
+ * Pure three.js builder (no React, no DOM, no textures) so it can be unit-tested in Node.
+ *
+ * All houses of one call are merged by material: walls, roofs, trim, glass → 4 draw calls for any number of houses.
+ * Wall/roof surface patterns (brick courses, weatherboards, tiles, corrugations) come from a per-vertex pattern id in the
+ * shader. LOD: beyond `lodDistance` from the cluster centre a single merged massing mesh (1 draw call) replaces the detail.
+ * Lot frame: origin = ground centre of the footprint, street side = +Z.
+ */
+
+export type HouseStyle = 'federation' | 'weatherboard' | 'terrace'
+export interface Lot { x: number; z: number; yaw?: number; style?: HouseStyle; seed?: number }
+export interface HouseOptions { lots: Lot[]; lodDistance?: number; castShadow?: boolean }
+
+export const HOUSES_BUDGET = { high: { drawCalls: 4, trianglesPerHouse: 2500 }, low: { drawCalls: 1, trianglesPerHouse: 120 } }
+export const STYLE_SIZE: Record<HouseStyle, { w: number; d: number }> = {
+  federation: { w: 12, d: 14 }, weatherboard: { w: 9, d: 12 }, terrace: { w: 5.6, d: 13 },
+}
+
+// pattern ids (aPat)
+const PAT = { plain: 0, brick: 1, board: 2, tile: 3, iron: 4 } as const
+
+const PALETTE = {
+  brick: ['#8f4a34', '#9d5a3e', '#7f4433', '#a56446'],
+  board: ['#efe6d2', '#c9d3bd', '#bfcfd6', '#f2efe8', '#e6d2b0'],
+  render: ['#e9dfcc', '#d9c7a8', '#cfd6cf', '#e8d3c0'],
+  tile: ['#b65c3d', '#a9503a', '#c06b4a'],
+  iron: ['#8b9496', '#5b6266', '#8a3b2e', '#4f6b57', '#b9bdb8'],
+  trim: ['#f6f3ea', '#efe9da', '#2f4a3a', '#6d2f2a'],
+}
+
+function rng(seed: number) { let a = seed >>> 0 || 1; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length) % a.length]
+
+// ---------- geometry buckets ----------
+type Bucket = THREE.BufferGeometry[]
+interface Buckets { wall: Bucket; roof: Bucket; trim: Bucket; glass: Bucket; low: Bucket }
+
+function attrs(g: THREE.BufferGeometry, hex: string, pat: number) {
+  const n = g.index ? g.toNonIndexed() : g
+  const c = new THREE.Color(hex), cnt = n.attributes.position.count
+  const col = new Float32Array(cnt * 3), p = new Float32Array(cnt).fill(pat)
+  for (let i = 0; i < cnt; i++) c.toArray(col, i * 3)
+  n.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  n.setAttribute('aPat', new THREE.BufferAttribute(p, 1))
+  if (n.attributes.uv) n.deleteAttribute('uv')
+  return n
+}
+function tri(pos: number[]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g }
+/** make every triangle face away from `ref` (roof surfaces, gable ends) */
+function orientFrom(g: THREE.BufferGeometry, ref: THREE.Vector3) {
+  const p = g.attributes.position.array as Float32Array
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3()
+  for (let i = 0; i < p.length; i += 9) {
+    a.fromArray(p, i); b.fromArray(p, i + 3); c.fromArray(p, i + 6)
+    n.subVectors(b, a).cross(c.clone().sub(a)); m.copy(a).add(b).add(c).multiplyScalar(1 / 3).sub(ref)
+    if (n.dot(m) < 0) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t }
+  }
+  g.computeVertexNormals(); return g
+}
+
+class HouseBuilder {
+  constructor(private B: Buckets, private M: THREE.Matrix4) {}
+  private put(b: Bucket, g: THREE.BufferGeometry, hex: string, pat: number) { b.push(attrs(g, hex, pat).applyMatrix4(this.M)) }
+  box(b: keyof Buckets, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, hex: string, pat: number = PAT.plain) {
+    this.put(this.B[b], new THREE.BoxGeometry(sx, sy, sz).translate(cx, cy, cz), hex, pat)
+  }
+  /** hip roof over w×d at eave height y (centre cx,cz), overhang ov; ridge along the longer side */
+  hip(cx: number, cz: number, w: number, d: number, y: number, h: number, ov: number, hex: string, pat: number) {
+    const W = w / 2 + ov, D = d / 2 + ov, alongX = W >= D, r = alongX ? W - D : D - W
+    const A = [cx - W, y, cz + D], B2 = [cx + W, y, cz + D], C = [cx + W, y, cz - D], Dd = [cx - W, y, cz - D]
+    const R1 = alongX ? [cx - r, y + h, cz] : [cx, y + h, cz - r], R2 = alongX ? [cx + r, y + h, cz] : [cx, y + h, cz + r]
+    const pos = alongX
+      ? [...A, ...B2, ...R2, ...A, ...R2, ...R1, ...C, ...Dd, ...R1, ...C, ...R1, ...R2, ...B2, ...C, ...R2, ...Dd, ...A, ...R1]
+      : [...B2, ...C, ...R1, ...B2, ...R1, ...R2, ...Dd, ...A, ...R2, ...Dd, ...R2, ...R1, ...A, ...B2, ...R2, ...C, ...Dd, ...R1]
+    this.put(this.B.roof, orientFrom(tri(pos), new THREE.Vector3(cx, y - 4, cz)), hex, pat)
+  }
+  /** gable roof; ridge along X (alongX) or Z; gable-end triangles go to the wall bucket */
+  gable(cx: number, cz: number, w: number, d: number, y: number, h: number, ov: number, alongX: boolean, roofHex: string, roofPat: number, wallHex: string, wallPat: number) {
+    const W = w / 2 + (alongX ? ov : ov), D = d / 2 + ov
+    const ref = new THREE.Vector3(cx, y - 4, cz)
+    if (alongX) {
+      const pos = [cx - W, y, cz + D, cx + W, y, cz + D, cx + W, y + h, cz, cx - W, y, cz + D, cx + W, y + h, cz, cx - W, y + h, cz,
+        cx - W, y, cz - D, cx + W, y, cz - D, cx + W, y + h, cz, cx - W, y, cz - D, cx + W, y + h, cz, cx - W, y + h, cz]
+      this.put(this.B.roof, orientFrom(tri(pos), ref), roofHex, roofPat)
+      const ends = [cx - w / 2, y, cz + d / 2, cx - w / 2, y, cz - d / 2, cx - w / 2, y + h * (d / 2) / D, cz, cx + w / 2, y, cz + d / 2, cx + w / 2, y, cz - d / 2, cx + w / 2, y + h * (d / 2) / D, cz]
+      this.put(this.B.wall, orientFrom(tri(ends), new THREE.Vector3(cx, y, cz)), wallHex, wallPat)
+    } else {
+      const pos = [cx + W, y, cz - D, cx + W, y, cz + D, cx, y + h, cz + D, cx + W, y, cz - D, cx, y + h, cz + D, cx, y + h, cz - D,
+        cx - W, y, cz - D, cx - W, y, cz + D, cx, y + h, cz + D, cx - W, y, cz - D, cx, y + h, cz + D, cx, y + h, cz - D]
+      this.put(this.B.roof, orientFrom(tri(pos), ref), roofHex, roofPat)
+      const ends = [cx - w / 2, y, cz + d / 2, cx + w / 2, y, cz + d / 2, cx, y + h * (w / 2) / W, cz + d / 2, cx - w / 2, y, cz - d / 2, cx + w / 2, y, cz - d / 2, cx, y + h * (w / 2) / W, cz - d / 2]
+      this.put(this.B.wall, orientFrom(tri(ends), new THREE.Vector3(cx, y, cz)), wallHex, wallPat)
+    }
+  }
+  /** skillion (lean-to) roof: high edge at z1 (yHi), low edge at z0 (yLo), width w around cx */
+  skillion(cx: number, w: number, z0: number, z1: number, yLo: number, yHi: number, hex: string, pat: number) {
+    const pos = [cx - w / 2, yLo, z0, cx + w / 2, yLo, z0, cx + w / 2, yHi, z1, cx - w / 2, yLo, z0, cx + w / 2, yHi, z1, cx - w / 2, yHi, z1]
+    const g = tri(pos)
+    // double-sided look: add the underside as a second, reversed copy (soffit)
+    const under = tri([...pos.slice(0, 3), ...pos.slice(6, 9), ...pos.slice(3, 6), ...pos.slice(9, 12), ...pos.slice(15, 18), ...pos.slice(12, 15)])
+    this.put(this.B.roof, orientFrom(g, new THREE.Vector3(cx, Math.min(yLo, yHi) - 4, (z0 + z1) / 2)), hex, pat)
+    this.put(this.B.trim, orientFrom(under, new THREE.Vector3(cx, Math.max(yLo, yHi) + 4, (z0 + z1) / 2)), '#efe9da', PAT.plain)
+  }
+  /** window: dark glass, white frame and sill, mullion; on the +Z face at z (or a side face via rotation helper) */
+  window(x: number, y: number, z: number, w: number, h: number, frame: string) {
+    this.box('trim', x, y, z + 0.03, w + 0.16, h + 0.16, 0.06, frame)
+    this.box('glass', x, y, z + 0.07, w, h, 0.02, '#2b3d47')
+    this.box('trim', x, y, z + 0.09, 0.05, h, 0.03, frame)
+    this.box('trim', x, y - h / 2 - 0.08, z + 0.1, w + 0.3, 0.07, 0.16, frame)
+  }
+  sideWindow(x: number, y: number, z: number, w: number, h: number, frame: string, side: 1 | -1) {
+    this.box('trim', x + side * 0.03, y, z, 0.06, h + 0.16, w + 0.16, frame)
+    this.box('glass', x + side * 0.07, y, z, 0.02, h, w, '#2b3d47')
+  }
+}
+
+function federation(b: HouseBuilder, r: () => number) {
+  const { w, d } = STYLE_SIZE.federation, H = 3.2, plinth = 0.45
+  const brick = pick(r, PALETTE.brick), tile = pick(r, PALETTE.tile), trim = pick(r, PALETTE.trim.slice(0, 2))
+  const bayW = 4.6, bayOut = 1.6, bayX = (r() < 0.5 ? -1 : 1) * (w / 2 - bayW / 2)
+  b.box('wall', 0, (H + plinth) / 2, 0, w, H + plinth, d, brick, PAT.brick)
+  b.box('wall', bayX, (H + plinth) / 2, d / 2 + bayOut / 2, bayW, H + plinth, bayOut, brick, PAT.brick)             // projecting bay
+  b.box('trim', 0, plinth / 2, 0, w + 0.08, plinth, d + 0.08, '#6e3a2a')                                              // dark plinth course
+  b.hip(0, -0.2, w, d - 0.4, H + plinth, 3.6, 0.55, tile, PAT.tile)
+  b.gable(bayX, d / 2 + bayOut / 2 - 0.3, bayW, bayOut + 3.2, H + plinth, 2.4, 0.4, false, tile, PAT.tile, '#f1ebdd', PAT.plain) // gable over bay (rendered gable end)
+  b.box('trim', bayX, H + plinth + 0.9, d / 2 + bayOut + 0.12, bayW * 0.5, 0.08, 0.06, trim)                          // gable timber strapping
+  b.window(bayX - 1.1, 1.95, d / 2 + bayOut, 0.9, 1.6, trim); b.window(bayX, 1.95, d / 2 + bayOut, 1.1, 1.6, trim); b.window(bayX + 1.1, 1.95, d / 2 + bayOut, 0.9, 1.6, trim)
+  // verandah over the rest of the front
+  const vx0 = bayX > 0 ? -w / 2 : bayX + bayW / 2, vx1 = bayX > 0 ? bayX - bayW / 2 : w / 2, vw = vx1 - vx0, vcx = (vx0 + vx1) / 2
+  b.box('trim', vcx, 0.4, d / 2 + 1.1, vw, 0.12, 2.2, '#b8a68e')                                                     // deck
+  for (let i = 0; i <= 3; i++) b.box('trim', vx0 + 0.15 + (vw - 0.3) * (i / 3), 1.85, d / 2 + 2.05, 0.14, 2.9, 0.14, trim)
+  b.box('trim', vcx, 3.1, d / 2 + 2.05, vw, 0.22, 0.08, trim)                                                        // fretwork frieze (band)
+  b.skillion(vcx, vw + 0.2, d / 2 + 2.3, d / 2, 3.3, 3.75, tile, PAT.iron)
+  b.box('trim', vcx, 1.2, d / 2 + 0.02, 1.0, 2.2, 0.08, '#5a3b2c'); b.window(vcx + 1.6, 1.95, d / 2, 1.0, 1.5, trim)  // door + window
+  b.box('wall', w / 2 - 2.2, H + plinth + 2.6, -1.5, 0.7, 2.4, 0.9, brick, PAT.brick)                                  // chimney
+  b.box('trim', 0, 0.45, d / 2 + 4.2, w * 0.9, 0.9, 0.25, brick)                                                       // low brick front fence
+  for (const sx of [-1, 1]) b.sideWindow(sx * w / 2, 1.95, 1.5, 1.0, 1.5, trim, sx as 1 | -1)
+}
+
+function weatherboard(b: HouseBuilder, r: () => number) {
+  const { w, d } = STYLE_SIZE.weatherboard, stumps = 0.55, H = 2.9
+  const board = pick(r, PALETTE.board), iron = pick(r, PALETTE.iron), trim = pick(r, PALETTE.trim)
+  const hip = r() < 0.35
+  b.box('trim', 0, stumps / 2, 0, w - 0.2, stumps, d - 0.2, '#4a4642')                                                 // lattice skirt (shadowed)
+  b.box('wall', 0, stumps + H / 2, 0, w, H, d, board, PAT.board)
+  if (hip) b.hip(0, 0, w, d, stumps + H, 3.0, 0.45, iron, PAT.iron)
+  else b.gable(0, 0, w, d, stumps + H, 2.6, 0.45, true, iron, PAT.iron, board, PAT.board)
+  // verandah (full width), bullnose approximated by a two-pitch skillion
+  b.box('trim', 0, stumps, d / 2 + 1.0, w, 0.12, 2.0, '#9c8a72')
+  for (let i = 0; i <= 4; i++) b.box('trim', -w / 2 + 0.12 + (w - 0.24) * (i / 4), stumps + 1.3, d / 2 + 1.9, 0.12, 2.6, 0.12, trim)
+  b.box('trim', 0, stumps + 2.55, d / 2 + 1.9, w, 0.16, 0.08, trim)
+  b.skillion(0, w + 0.2, d / 2 + 2.15, d / 2 + 1.2, stumps + 2.75, stumps + 3.05, iron, PAT.iron)
+  b.skillion(0, w + 0.2, d / 2 + 1.2, d / 2, stumps + 3.05, stumps + 3.25, iron, PAT.iron)
+  b.box('trim', 0, stumps + 1.05, d / 2 + 0.02, 0.95, 2.1, 0.08, trim === '#f6f3ea' ? '#3c5a6b' : '#f6f3ea')            // door
+  b.window(-2.4, stumps + 1.5, d / 2, 1.0, 1.5, '#f6f3ea'); b.window(2.4, stumps + 1.5, d / 2, 1.0, 1.5, '#f6f3ea')
+  for (const gx of [-0.7, 0.7]) b.box('trim', gx, 0.55, d / 2 + 3.6, 0.14, 1.1, 0.14, '#f6f3ea')                         // gate posts
+  for (let x = -w / 2; x <= w / 2; x += 0.16) if (Math.abs(x) > 0.8) b.box('trim', x, 0.45, d / 2 + 3.6, 0.07, 0.9, 0.03, '#f6f3ea') // pickets (gap = gateway)
+  for (const sx of [-1, 1]) b.box('trim', sx * (w / 4 + 0.4), 0.62, d / 2 + 3.6, w / 2 - 0.8, 0.06, 0.04, '#f6f3ea') // rails either side of the gate
+  for (const sx of [-1, 1]) b.sideWindow(sx * w / 2, stumps + 1.5, 0, 1.0, 1.4, '#f6f3ea', sx as 1 | -1)
+}
+
+function terrace(b: HouseBuilder, r: () => number) {
+  const { w, d } = STYLE_SIZE.terrace, H = 6.6
+  const brickHouse = r() < 0.4
+  const wallHex = brickHouse ? pick(r, PALETTE.brick) : pick(r, PALETTE.render), wallPat = brickHouse ? PAT.brick : PAT.plain
+  const trim = pick(r, PALETTE.trim), lace = pick(r, ['#2f3a35', '#3b2f2a', '#f1ece0'])
+  b.box('wall', 0, H / 2, 0, w, H, d, wallHex, wallPat)
+  b.box('wall', 0, H + 0.6, d / 2 - 0.1, w, 1.2, 0.25, wallHex, wallPat)                                               // parapet
+  b.box('trim', 0, H + 0.05, d / 2 + 0.08, w + 0.1, 0.22, 0.2, '#efe9da'); b.box('trim', 0, H + 1.25, d / 2 - 0.05, w + 0.1, 0.12, 0.35, '#efe9da') // cornices
+  if (r() < 0.6) b.box('trim', 0, H + 1.55, d / 2 - 0.1, 1.4, 0.5, 0.2, '#efe9da')                                     // pediment
+  b.skillion(0, w, d / 2 - 0.3, -d / 2, H + 0.4, H + 0.9, pick(r, PALETTE.iron), PAT.iron)
+  for (const sx of [-1, 1]) b.box('wall', sx * (w / 2 + 0.15), H / 2 + 0.5, d / 2 + 0.9, 0.3, H + 1, 2.0, wallHex, wallPat) // party-wall wings
+  // ground verandah + upper balcony with iron lace
+  b.box('trim', 0, 0.2, d / 2 + 0.9, w, 0.1, 1.8, '#8d8273')
+  b.box('trim', 0, 3.3, d / 2 + 0.9, w, 0.18, 1.8, '#d9d2c3')                                                          // balcony floor
+  b.box('trim', 0, 3.6, d / 2 + 1.78, w, 0.3, 0.05, lace); b.box('trim', 0, 4.25, d / 2 + 1.78, w, 0.06, 0.06, lace) // lace frieze + rail
+  for (let x = -w / 2 + 0.2; x <= w / 2 - 0.2; x += 0.18) b.box('trim', x, 3.85, d / 2 + 1.78, 0.025, 0.8, 0.025, lace) // balusters
+  b.box('trim', 0, 6.05, d / 2 + 1.78, w, 0.25, 0.05, lace)                                                             // upper frieze
+  b.skillion(0, w, d / 2 + 1.85, d / 2, 6.2, 6.45, pick(r, PALETTE.iron), PAT.iron)
+  for (const sx of [-1, 1]) for (const y of [1.65, 4.9]) b.box('trim', sx * (w / 2 - 0.12), y, d / 2 + 1.78, 0.1, y < 3 ? 3.1 : 2.6, 0.1, lace)
+  b.box('trim', -w / 2 + 1.1, 1.15, d / 2 + 0.02, 0.95, 2.3, 0.08, trim === '#f6f3ea' ? '#2f4a3a' : trim)              // door
+  b.window(1.0, 1.6, d / 2, 1.5, 1.9, '#f6f3ea'); b.window(-0.9, 4.8, d / 2, 0.9, 2.0, '#f6f3ea'); b.window(1.0, 4.8, d / 2, 0.9, 2.0, '#f6f3ea')
+}
+
+function lowMassing(L: Bucket, M: THREE.Matrix4, style: HouseStyle, r: () => number) {
+  const { w, d } = STYLE_SIZE[style]
+  const hgt = style === 'terrace' ? 7.8 : style === 'federation' ? 3.65 : 3.45
+  const wall = style === 'federation' ? PALETTE.brick[0] : style === 'weatherboard' ? PALETTE.board[0] : PALETTE.render[0]
+  const roofHex = style === 'federation' ? PALETTE.tile[0] : PALETTE.iron[0]
+  void r
+  L.push(attrs(new THREE.BoxGeometry(w, hgt, d).translate(0, hgt / 2, 0), wall, 0).applyMatrix4(M))
+  if (style !== 'terrace') {
+    const rh = style === 'federation' ? 3.6 : 2.6, W = w / 2 + 0.5, D = d / 2 + 0.5
+    const pos = [-W, hgt, D, W, hgt, D, 0, hgt + rh, 0, W, hgt, D, W, hgt, -D, 0, hgt + rh, 0, W, hgt, -D, -W, hgt, -D, 0, hgt + rh, 0, -W, hgt, -D, -W, hgt, D, 0, hgt + rh, 0]
+    L.push(attrs(orientFrom(tri(pos), new THREE.Vector3(0, hgt - 4, 0)), roofHex, 0).applyMatrix4(M))
+  }
+}
+
+// ---------- materials ----------
+function patternMaterial(kind: 'wall' | 'roof') {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'roof' ? 0.7 : 0.9, side: kind === 'roof' ? THREE.DoubleSide : THREE.FrontSide })
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aPat; varying float vPat; varying vec3 vHP; varying vec3 vHN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = aPat; vHP = (modelMatrix * vec4(transformed, 1.0)).xyz; vHN = normalize(mat3(modelMatrix) * normal);')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vPat; varying vec3 vHP; varying vec3 vHN;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 tH = normalize(vec2(-vHN.z, vHN.x) + 1e-5);       // horizontal direction along the surface
+  float along = dot(vHP.xz, tH);
+  float p = floor(vPat + 0.5);
+  if (p == 1.0) {            // brick: 0.15 m courses, 0.45 m stretchers, half-bond stagger, mortar lines
+    float row = vHP.y / 0.15; float rr = fract(row);
+    float col = fract(along / 0.45 + floor(row) * 0.5);
+    float mortar = max(1.0 - smoothstep(0.0, 0.08, min(rr, 1.0 - rr)), 1.0 - smoothstep(0.0, 0.03, min(col, 1.0 - col)));
+    float tone = fract(sin(dot(floor(vec2(along / 0.45 + floor(row) * 0.5, row)), vec2(12.99, 78.23))) * 43758.55);
+    diffuseColor.rgb *= (0.9 + tone * 0.16);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), mortar * 0.55);
+  } else if (p == 2.0) {     // weatherboards: 0.2 m boards, shadow under each lap
+    float b = fract(vHP.y / 0.2);
+    diffuseColor.rgb *= 0.86 + 0.14 * smoothstep(0.0, 0.25, b);
+  } else if (p == 3.0) {     // terracotta tiles: courses + staggered barrels
+    float row = vHP.y * 3.4; float fr = fract(row);
+    float joint = smoothstep(0.0, 0.1, abs(fract(along * 4.0 + floor(row) * 0.5) - 0.5) * 2.0);
+    diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0, 0.2, fr)) * mix(0.84, 1.0, joint);
+  } else if (p == 4.0) {     // corrugated iron: ribs running down the slope
+    float rib = 0.5 + 0.5 * sin(along * 6.2831 / 0.19);
+    diffuseColor.rgb *= 0.86 + 0.16 * rib;
+  }
+}`)
+  }
+  m.customProgramCacheKey = () => 'au-house-' + kind
+  return m
+}
+
+export function houseMaterials() {
+  return {
+    wall: patternMaterial('wall'), roof: patternMaterial('roof'),
+    trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
+    glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.2 }),
+    low: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+  }
+}
+export type HouseMaterials = ReturnType<typeof houseMaterials>
+
+const STYLES: HouseStyle[] = ['federation', 'weatherboard', 'terrace']
+
+/** Build all houses. Returns the LOD (high = 4 merged meshes, low = 1 merged mesh) and per-house metadata. */
+export function buildHouses(o: HouseOptions, mats: HouseMaterials = houseMaterials()) {
+  const B: Buckets = { wall: [], roof: [], trim: [], glass: [], low: [] }
+  const meta: { style: HouseStyle; seed: number; matrix: THREE.Matrix4 }[] = []
+  o.lots.forEach((lot, i) => {
+    const seed = lot.seed ?? (i * 7919 + 17)
+    const r = rng(seed)
+    const style = lot.style ?? STYLES[Math.floor(r() * 3) % 3]
+    const M = new THREE.Matrix4().compose(new THREE.Vector3(lot.x, 0, lot.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), lot.yaw ?? 0), new THREE.Vector3(1, 1, 1))
+    const hb = new HouseBuilder(B, M)
+    if (style === 'federation') federation(hb, r)
+    else if (style === 'weatherboard') weatherboard(hb, r)
+    else terrace(hb, r)
+    lowMassing(B.low, M, style, r)
+    meta.push({ style, seed, matrix: M })
+  })
+  const cast = o.castShadow ?? true
+  const mesh = (list: Bucket, mat: THREE.Material, name: string, castS: boolean) => {
+    const m = new THREE.Mesh(list.length ? mergeGeometries(list)! : new THREE.BufferGeometry(), mat)
+    m.name = name; m.castShadow = castS; m.receiveShadow = true; return m
+  }
+  const high = new THREE.Group(); high.name = 'houses-high'
+  high.add(mesh(B.wall, mats.wall, 'house-walls', cast), mesh(B.roof, mats.roof, 'house-roofs', cast), mesh(B.trim, mats.trim, 'house-trim', cast), mesh(B.glass, mats.glass, 'house-glass', false))
+  const low = mesh(B.low, mats.low, 'houses-low', cast)
+  // LOD around the cluster centre; geometry is absolute, so offset levels back
+  const centre = o.lots.reduce((a, l) => a.add(new THREE.Vector3(l.x, 0, l.z)), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, o.lots.length))
+  let radius = 0; for (const l of o.lots) radius = Math.max(radius, Math.hypot(l.x - centre.x, l.z - centre.z))
+  const lod = new THREE.LOD(); lod.name = 'houses-lod'; lod.position.copy(centre)
+  high.position.copy(centre).negate(); low.position.copy(centre).negate()
+  lod.addLevel(high, 0); lod.addLevel(low, (o.lodDistance ?? 140) + radius)
+  return { lod, high, low, meta }
+}
+
+/** lots along a curve (street frontage facing the curve), alternating styles by seed */
+export function lotsAlong(curve: THREE.Curve<THREE.Vector3>, opts: { side: 1 | -1; setback: number; spacing: number; seed?: number; styles?: HouseStyle[] }) {
+  const L = curve.getLength(), out: Lot[] = []
+  const r = rng(opts.seed ?? 1)
+  let s = opts.spacing / 2
+  while (s < L - opts.spacing / 2) {
+    const u = s / L, p = curve.getPointAt(u), t = curve.getTangentAt(u).setY(0).normalize()
+    const right = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(opts.side)
+    const style = opts.styles ? pick(r, opts.styles) : STYLES[Math.floor(r() * 3) % 3]
+    const half = STYLE_SIZE[style].d / 2
+    const c = p.clone().addScaledVector(right, opts.setback + half)
+    out.push({ x: c.x, z: c.z, yaw: Math.atan2(-right.x, -right.z), style, seed: Math.floor(r() * 1e9) })
+    s += Math.max(opts.spacing, STYLE_SIZE[style].w + 3)
+  }
+  return out
+}
+
+export function houseStats(o: THREE.Object3D) {
+  let drawCalls = 0, triangles = 0
+  o.traverse((x) => { const m = x as THREE.Mesh; if (!m.isMesh || !m.geometry.attributes.position) return; drawCalls++; triangles += m.geometry.attributes.position.count / 3 })
+  return { drawCalls, triangles }
+}
+
+export function disposeHouses(o: THREE.Object3D) { o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) m.geometry.dispose() }) }
