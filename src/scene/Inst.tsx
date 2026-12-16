@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 
 export interface InstItem { m: THREE.Matrix4; c: THREE.Color }
@@ -17,15 +17,34 @@ export function seg(a: THREE.Vector3, b: THREE.Vector3, thick: number) {
   return new THREE.Matrix4().compose(a.clone().addScaledVector(d, 0.5), _q.clone(), new THREE.Vector3(thick, len, thick))
 }
 
-export default function Inst({ list, geometry, material, cast = true, receive = true }: { list: InstItem[]; geometry: THREE.BufferGeometry; material: THREE.Material; cast?: boolean; receive?: boolean }) {
+/**
+ * Instanced list as one InstancedMesh per spatial cell (`chunk` m, xz): each cell gets real bounds and is frustum-culled
+ * in both the camera and the shadow pass. A single InstancedMesh spanning the whole route can't be culled, so every
+ * tree / building / dash was drawn every frame (and again into the shadow map). Small or compact lists stay one mesh.
+ */
+const CHUNK = 240
+export function cells(list: InstItem[], size: number) {
+  const map = new Map<string, InstItem[]>()
+  for (const it of list) {
+    const e = it.m.elements, k = `${Math.floor(e[12] / size)},${Math.floor(e[14] / size)}`
+    let c = map.get(k); if (!c) map.set(k, (c = [])); c.push(it)
+  }
+  return [...map.values()]
+}
+
+function InstChunk({ list, geometry, material, cast, receive }: { list: InstItem[]; geometry: THREE.BufferGeometry; material: THREE.Material; cast: boolean; receive: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null!)
   useLayoutEffect(() => {
-    if (!ref.current) return // empty list renders nothing
-    list.forEach((it, i) => { ref.current.setMatrixAt(i, it.m); ref.current.setColorAt(i, it.c) })
-    ref.current.instanceMatrix.needsUpdate = true
-    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true
-    ref.current.computeBoundingSphere()
+    const im = ref.current
+    list.forEach((it, i) => { im.setMatrixAt(i, it.m); im.setColorAt(i, it.c) })
+    im.instanceMatrix.needsUpdate = true
+    if (im.instanceColor) im.instanceColor.needsUpdate = true
+    im.computeBoundingSphere(); im.computeBoundingBox()
   }, [list])
-  if (!list.length) return null
-  return <instancedMesh ref={ref} args={[geometry, material, list.length]} castShadow={cast} receiveShadow={receive} frustumCulled={false} />
+  return <instancedMesh ref={ref} args={[geometry, material, list.length]} castShadow={cast} receiveShadow={receive} />
+}
+
+export default function Inst({ list, geometry, material, cast = true, receive = true, chunk = CHUNK }: { list: InstItem[]; geometry: THREE.BufferGeometry; material: THREE.Material; cast?: boolean; receive?: boolean; chunk?: number }) {
+  const parts = useMemo(() => (list.length ? cells(list, chunk) : []), [list, chunk])
+  return <>{parts.map((p, i) => <InstChunk key={i} list={p} geometry={geometry} material={material} cast={cast} receive={receive} />)}</>
 }
