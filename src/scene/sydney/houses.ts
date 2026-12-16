@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { releaseTree, LOD_HYSTERESIS } from './release'
+import { PBR_COMMON, PBR_ROUGHNESS, PBR_NORMAL } from './pbr'
 
 /**
  * Australian suburban houses — three generic Sydney types with seeded variation (no real addresses or replicas):
@@ -257,9 +258,14 @@ function patternMaterial(kind: 'wall' | 'roof') {
       .replace('#include <common>', '#include <common>\nattribute float aPat; varying float vPat; varying vec3 vHP; varying vec3 vHN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = aPat; vHP = (modelMatrix * vec4(transformed, 1.0)).xyz; vHN = normalize(mat3(modelMatrix) * normal);')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vPat; varying vec3 vHP; varying vec3 vHN;')
+      .replace('#include <common>', '#include <common>\nvarying float vPat; varying vec3 vHP; varying vec3 vHN;' + PBR_COMMON)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + PBR_ROUGHNESS)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PBR_NORMAL)
       .replace('#include <color_fragment>', `#include <color_fragment>
+float pH = 0.0; float pR = -1.0;
 {
+  float grain = pbrFbm(vHP * 9.0);                       // surface grain (render / brick face / paint)
+  float dist = 1.0 - smoothstep(0.015, 0.05, fwidth(vHP.y)); // fade relief out with distance (no sparkle)
   vec2 tH = normalize(vec2(-vHN.z, vHN.x) + 1e-5);       // horizontal direction along the surface
   float along = dot(vHP.xz, tH);
   float p = floor(vPat + 0.5);
@@ -271,18 +277,35 @@ function patternMaterial(kind: 'wall' | 'roof') {
     float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along / 0.45)));   // fade to the mean when a course spans < ~3 px (moiré)
     diffuseColor.rgb *= mix(0.98, 0.9 + tone * 0.16, aa);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), mix(0.12, mortar * 0.55, aa));
+    diffuseColor.rgb *= 0.94 + 0.12 * grain;                                   // fired-clay mottling
+    pH = (-mortar * 0.008 + grain * 0.0015) * aa * dist;                         // recessed joints
+    pR = mix(0.82 + 0.1 * grain, 0.95, mortar);
   } else if (p == 2.0) {     // weatherboards: 0.2 m boards, shadow under each lap
     float b = fract(vHP.y / 0.2); float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(vHP.y / 0.2));
     diffuseColor.rgb *= mix(0.975, 0.86 + 0.14 * smoothstep(0.0, 0.25, b), aa);
+    pH = ((1.0 - b) * 0.012 + grain * 0.0006) * aa * dist;                       // each board laps over the one below
+    pR = 0.55 + 0.15 * grain;                                                   // satin paint
   } else if (p == 3.0) {     // terracotta tiles: courses + staggered barrels
     float row = vHP.y * 3.4; float fr = fract(row);
     float joint = smoothstep(0.0, 0.1, abs(fract(along * 4.0 + floor(row) * 0.5) - 0.5) * 2.0);
     float aa = 1.0 - smoothstep(0.25, 0.6, max(fwidth(row), fwidth(along * 4.0)));
     diffuseColor.rgb *= mix(0.93, mix(0.74, 1.0, smoothstep(0.0, 0.2, fr)) * mix(0.84, 1.0, joint), aa);
+    float barrel = sin(fract(along * 4.0 + floor(row) * 0.5) * 3.14159);
+    diffuseColor.rgb *= 0.92 + 0.14 * pbrNoise(vec3(floor(along * 4.0 + floor(row) * 0.5), floor(row), 3.0)); // tile-to-tile tone
+    pH = (barrel * 0.012 + (1.0 - fr) * 0.008) * aa * dist;                       // barrels + course overlap
+    pR = 0.62 + 0.12 * grain;
   } else if (p == 4.0) {     // corrugated iron: ribs running down the slope
     float rib = 0.5 + 0.5 * sin(along * 6.2831 / 0.19); float aa = 1.0 - smoothstep(0.25, 0.6, fwidth(along / 0.19));
     diffuseColor.rgb *= mix(0.94, 0.86 + 0.16 * rib, aa);
+    float rust = smoothstep(0.62, 0.8, pbrFbm(vHP * 1.3));                     // weathered patches
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.84, 0.78), rust * 0.6);
+    pH = rib * 0.014 * aa * dist;
+    pR = mix(0.38, 0.7, rust) + 0.08 * grain;
+  } else {                   // smooth render / painted trim: fine stucco grain
+    pH = grain * 0.0012 * dist; pR = 0.78 + 0.1 * grain;
   }
+  // splash-back grime at the base of walls
+  if (abs(vHN.y) < 0.5) diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.05, 0.9, vHP.y) + 0.15 * grain);
 }`)
   }
   m.customProgramCacheKey = () => 'au-house-' + kind
