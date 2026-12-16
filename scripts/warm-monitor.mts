@@ -51,3 +51,32 @@ export type Frame = { now: number; dt: number; tag: string; cur: number; fast: b
 export const work = (f: Frame) => f.mp + f.mt + f.mg
 export const sumWork = (fs: Frame[]) => fs.reduce((s, f) => ({ p: s.p + f.mp, t: s.t + f.mt, g: s.g + f.mg }), { p: 0, t: 0, g: 0 })
 export const fmtWork = (w: { p: number; t: number; g: number }) => `programs +${w.p}, textures +${w.t}, geometries +${w.g}`
+
+/** test mirror that behaves like three's Reflector (onBeforeRender renders the scene into its own target), 6 m in front
+ *  of the camera; `flag` = marked isReflector (recognised by the warm-up) */
+export const ADD_MIRROR = (flag: boolean) => `(() => {
+  const s = window.__scene, gl = window.__gl, cam = window.__cam
+  let mesh = null, light = null
+  s.traverse((o) => { if (!mesh && o.isMesh && !o.isInstancedMesh && o.geometry) mesh = o; if (!light && o.isDirectionalLight && o.shadow.map) light = o })
+  const RT = light.shadow.map.constructor, Mesh = mesh.constructor, Geo = mesh.geometry.constructor, Mat = mesh.material.constructor
+  const rt = new RT(256, 256)
+  const geo = mesh.geometry.clone(), mat = mesh.material.clone()
+  const m = new Mesh(geo, mat)
+  m.name = 'TestMirror'
+  if (${flag}) m.isReflector = true
+  m.getRenderTarget = () => rt
+  m.onBeforeRender = (renderer, scene, camera) => {
+    m.visible = false
+    const prev = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate
+    renderer.shadowMap.autoUpdate = false // as Reflector does
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(prev)
+    renderer.shadowMap.autoUpdate = au
+    m.visible = true
+  }
+  m.frustumCulled = false
+  cam.updateMatrixWorld()
+  m.position.copy(cam.position).add(cam.getWorldDirection(m.position.clone()).multiplyScalar(6))
+  s.add(m)
+  window.__mirror = m
+  void Geo; void Mat
+})()`

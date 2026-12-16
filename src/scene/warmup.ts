@@ -12,12 +12,17 @@ import * as THREE from 'three'
  *   shadow map, so the pass is never seen.
  * - order: nearest to the bike first (the loading screen lifts once the start area is done), then outwards; during a
  *   chapter jump / Skip the destination goes first. A per-frame time budget keeps each frame short.
- * - units added later (a landmark GLB that arrives after the loading screen) are found by a periodic rescan;
+ * - units added later (a landmark GLB that arrives after the loading screen) are found by the per-frame rescan;
  *   `request(root)` lets their owner wait until they are warm before showing them (no first-frame stall).
  * - units that are not warm yet are left out of the frame (drawing them would stall it). Normally none are on screen
  *   (on-screen units are warmed first); right after a context restore or a jump that outruns the warm-up they pop in a
  *   few frames later instead of freezing the frame. Nothing is left out once everything is warm.
  * - context lost → restored: everything on the GPU is gone, so all units are warmed again (once).
+ * - mirrors (three's Reflector, PM-0430): the scene is drawn a second time into the mirror's render target, which needs
+ *   another program variant of every reflected material (linear output, no tone mapping). The target is registered
+ *   when the mirror is found (`addTarget`, real target allocated at once); each unit's variant is compiled async with
+ *   the target bound and uploaded into a 1×1 stand-in, a few units per frame; the warm-up's own passes skip the
+ *   mirror's onBeforeRender; the mirror itself stays hidden until every variant is warm.
  */
 
 /**
@@ -40,6 +45,8 @@ export function stableShadowDepth(root: THREE.Object3D) {
   })
 }
 
+const noop = () => {}
+const isMirror = (o: THREE.Object3D) => !!(o as unknown as { isReflector?: boolean }).isReflector
 const isRenderable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite
 
 /**
@@ -47,8 +54,12 @@ const isRenderable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as TH
  * textures are uploaded and the programs for this exact render state (lights, fog, shadows, tone mapping) exist.
  * With `only`, every other renderable is hidden for the pass; everything is restored afterwards.
  */
-export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, only?: Iterable<THREE.Object3D>) {
-  const vis: [THREE.Object3D, boolean][] = [], culled: THREE.Object3D[] = []
+export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, only?: Iterable<THREE.Object3D>, target?: THREE.WebGLRenderTarget) {
+  const vis: [THREE.Object3D, boolean][] = [], culled: THREE.Object3D[] = [], mirrors: [THREE.Object3D, THREE.Object3D['onBeforeRender']][] = []
+  // a mirror (three's Reflector) re-renders the whole scene into its own target from onBeforeRender: inside a warm pass
+  // that would compile every reflected material's render-target variant at once (the 1 s stall) — skip it here, those
+  // variants are warmed separately, a few units per frame (see Warmup.addTarget)
+  scene.traverse((o) => { if (isMirror(o)) { mirrors.push([o, o.onBeforeRender]); o.onBeforeRender = noop } })
   const show = (o: THREE.Object3D) => { if (!o.visible) { vis.push([o, false]); o.visible = true } }
   if (only) {
     const keep = new Set<THREE.Object3D>()
@@ -60,12 +71,15 @@ export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: 
   } else {
     scene.traverse((o) => { show(o); if (o.frustumCulled) { culled.push(o); o.frustumCulled = false } })
   }
-  const vp = gl.getViewport(new THREE.Vector4()), sc = gl.getScissor(new THREE.Vector4()), test = gl.getScissorTest()
+  const vp = gl.getViewport(new THREE.Vector4()), sc = gl.getScissor(new THREE.Vector4()), test = gl.getScissorTest(), rt0 = gl.getRenderTarget()
   try {
-    gl.setScissor(0, 0, 1, 1); gl.setScissorTest(true)
+    if (target) gl.setRenderTarget(target) // 1×1 stand-in: same program variant as the real target (linear output, no tone mapping)
+    else { gl.setScissor(0, 0, 1, 1); gl.setScissorTest(true) }
     gl.render(scene, camera)
   } finally {
+    if (target) gl.setRenderTarget(rt0)
     gl.setScissor(sc); gl.setScissorTest(test); gl.setViewport(vp)
+    for (const [o, f] of mirrors) o.onBeforeRender = f
     for (let i = vis.length - 1; i >= 0; i--) vis[i][0].visible = vis[i][1]
     for (const o of culled) o.frustumCulled = true
   }
@@ -83,7 +97,7 @@ function centre(u: Unit, out: THREE.Vector3) {
   return out.copy(_s.copy(bs).applyMatrix4(u.matrixWorld).center)
 }
 
-export interface WarmStats { generation: number; units: number; warmed: number; pending: number; compiling: number; passes: number; dupes: number; gatedFrames: number; done: boolean; nearDone: boolean }
+export interface WarmStats { generation: number; units: number; warmed: number; pending: number; variantPending: number; compiling: number; passes: number; dupes: number; gatedFrames: number; done: boolean; nearDone: boolean }
 
 /** One warm-up queue per renderer (the app has one Canvas). */
 export class Warmup {
@@ -91,7 +105,7 @@ export class Warmup {
   scene: THREE.Scene | null = null
   camera: THREE.Camera | null = null
   warm = new WeakSet<Unit>()                 // warmed in the current generation
-  compiled = new WeakSet<Unit>()             // compileAsync resolved in the current generation
+  compiled = new WeakMap<Unit, number>()     // compileAsync resolved in the current generation, for the screen + this many targets
   compiling = new Set<Unit>()
   queue: Unit[] = []
   queued = new WeakSet<Unit>()
@@ -99,21 +113,26 @@ export class Warmup {
   urgent = new WeakSet<Unit>()
   gated: Unit[] = []                          // units left out of the current frame (jump in flight, not warm yet)
   generation = 1
-  stats: WarmStats = { generation: 1, units: 0, warmed: 0, pending: 0, compiling: 0, passes: 0, dupes: 0, gatedFrames: 0, done: false, nearDone: false }
+  stats: WarmStats = { generation: 1, units: 0, warmed: 0, pending: 0, variantPending: 0, compiling: 0, passes: 0, dupes: 0, gatedFrames: 0, done: false, nearDone: false }
   inPass = false
   frame = 0
   budgetMs = 4                                // per-frame upload budget (ms of CPU in the pass)
   cap = 24                                    // units per pass, adapted to the budget
   fixedCap = 0                                // debug (?warmBudget=n): fixed units per pass outside jumps (slow warm-up for tests)
   lost = false
+  /** render targets the scene is also drawn into (mirrors): 1×1 stand-ins whose program variants are warmed too */
+  targets: THREE.WebGLRenderTarget[] = []
+  private sources: THREE.WebGLRenderTarget[] = [] // the real targets: allocated by the warm-up, not on the mirror's first frame
+  private warmList: Unit[] = []               // warmed units (for a target that shows up later)
+  variantQueue: Unit[] = []                   // warm for the screen, not yet for every target
   private prime = true                        // next tick: an empty pass that allocates the render targets (shadow map)
 
   attach(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) { this.gl = gl; this.scene = scene; this.camera = camera; this.scan() }
 
   /** forget all GPU work (context restored): every unit is warmed again, once */
   reset() {
-    this.generation++; this.warm = new WeakSet(); this.compiled = new WeakSet(); this.compiling.clear()
-    this.queue = []; this.queued = new WeakSet(); this.stats.warmed = 0; this.stats.done = false; this.stats.nearDone = false
+    this.generation++; this.warm = new WeakSet(); this.compiled = new WeakMap(); this.compiling.clear()
+    this.queue = []; this.queued = new WeakSet(); this.warmList = []; this.variantQueue = []; this.stats.warmed = 0; this.stats.done = false; this.stats.nearDone = false
     this.stats.generation = this.generation; this.prime = true
     this.scan()
   }
@@ -125,12 +144,28 @@ export class Warmup {
     scene.traverse((o) => {
       if (!isRenderable(o)) return
       n++
+      if (isMirror(o)) this.addTarget((o as unknown as { getRenderTarget: () => THREE.WebGLRenderTarget }).getRenderTarget())
       if (this.warm.has(o) || this.queued.has(o)) return
       stableShadowDepth(o)
       this.queue.push(o); this.queued.add(o)
     })
     this.stats.units = n
   }
+
+  /**
+   * The scene is also drawn into `rt` (a mirror): every unit needs that render-target program variant too. Units warmed
+   * from now on get it in their own pass; the ones already warm are re-run into the target a few per frame.
+   */
+  addTarget(rt: THREE.WebGLRenderTarget) {
+    if (this.sources.includes(rt)) return
+    this.sources.push(rt)
+    if (this.gl && !this.lost) this.gl.initRenderTarget(rt)
+    this.targets.push(new THREE.WebGLRenderTarget(1, 1, { type: rt.texture.type, samples: rt.samples, depthBuffer: rt.depthBuffer, stencilBuffer: rt.stencilBuffer }))
+    this.pruneWarmList()
+    this.variantQueue.push(...this.warmList)
+  }
+  /** drop units that left the scene (unmounted chunks) so the list doesn't keep them alive */
+  private pruneWarmList() { const sc = this.scene; this.warmList = this.warmList.filter((u) => { let p: THREE.Object3D | null = u; while (p.parent) p = p.parent; return p === sc }) }
 
   /** resolves once every renderable under `root` is warm (re-checked after a context restore) */
   request(root: THREE.Object3D) {
@@ -151,11 +186,12 @@ export class Warmup {
     const gl = this.gl, scene = this.scene, camera = this.camera
     if (!gl || !scene || !camera || this.lost || gl.getContext().isContextLost()) return
     this.frame++
+    if (this.frame % 120 === 0) this.pruneWarmList()
     this.scan() // every frame (one traverse, ~0.1 ms): anything mounted since the last frame is queued + gated before it can draw cold
     const gen = this.generation
     if (this.prime) { // shadow-map render target etc.: allocated by the warm-up, not by the first normal frame after a restore
       this.prime = false; this.inPass = true
-      try { uploadPass(gl, scene, camera, []) } finally { this.inPass = false }
+      try { uploadPass(gl, scene, camera, []); for (const rt of this.sources) gl.initRenderTarget(rt) } finally { this.inPass = false }
     }
 
     // priority: on screen now (the normal render would otherwise compile / upload it this very frame) → requested (a GLB
@@ -171,27 +207,39 @@ export class Warmup {
 
     // 1. start async compiles for the next units (cheap: shared materials resolve at once)
     const inFlight = fast ? 96 : 32
-    for (const u of this.queue) {
+    const nT = this.targets.length, ready = (u: Unit) => (this.compiled.get(u) ?? -1) >= nT
+    for (const list of [this.queue, this.variantQueue]) for (const u of list) {
       if (this.compiling.size >= inFlight) break
-      if (this.compiled.has(u) || this.compiling.has(u)) continue
+      if (ready(u) || this.compiling.has(u)) continue
       this.compiling.add(u)
-      gl.compileAsync(u, camera, scene).catch(() => {}).finally(() => {
+      // the screen variant, plus each target's (render target bound during the synchronous part: it's in the program key)
+      const jobs = [gl.compileAsync(u, camera, scene)], rt0 = gl.getRenderTarget()
+      for (const t of this.targets) { gl.setRenderTarget(t); jobs.push(gl.compileAsync(u, camera, scene)) }
+      gl.setRenderTarget(rt0)
+      Promise.all(jobs).catch(() => {}).finally(() => {
         if (gen !== this.generation) return
-        this.compiling.delete(u); this.compiled.add(u)
+        this.compiling.delete(u); this.compiled.set(u, Math.max(this.compiled.get(u) ?? -1, nT))
       })
     }
 
     // 2. upload compiled units in priority order, within the frame budget
     const max = fast ? Math.max(this.cap, 96) : this.fixedCap || this.cap, batch: Unit[] = []
-    for (const u of this.queue) { if (batch.length >= max) break; if (this.compiled.has(u)) batch.push(u) }
-    if (batch.length) {
+    // a mirror waits until everything it can reflect has its render-target variant (its first frame draws them all)
+    const hold = this.variantQueue.length > 0
+    for (const u of this.queue) { if (batch.length >= max) break; if (ready(u) && !(hold && isMirror(u))) batch.push(u) }
+    const back: Unit[] = []
+    this.variantQueue = this.variantQueue.filter((u) => { if (back.length >= max - batch.length || !ready(u)) return true; if (this.warm.has(u)) back.push(u); return false })
+    if (batch.length || back.length) {
       this.inPass = true
       const p0 = performance.now()
-      try { uploadPass(gl, scene, camera, batch) } finally { this.inPass = false }
+      try {
+        if (batch.length) uploadPass(gl, scene, camera, batch)
+        for (const t of this.targets) uploadPass(gl, scene, camera, [...batch, ...back], t)
+      } finally { this.inPass = false }
       const ms = performance.now() - p0 // over budget → smaller batches next frame, well under → bigger
       this.cap = ms > this.budgetMs ? Math.max(4, this.cap >> 1) : ms < this.budgetMs / 2 ? Math.min(128, this.cap + 8) : this.cap
       this.stats.passes++
-      for (const u of batch) { if (this.warm.has(u)) this.stats.dupes++; this.warm.add(u); this.queued.delete(u); this.stats.warmed++ }
+      for (const u of batch) { if (this.warm.has(u)) this.stats.dupes++; this.warm.add(u); this.warmList.push(u); this.queued.delete(u); this.stats.warmed++ }
       const set = new Set(batch); this.queue = this.queue.filter((u) => !set.has(u))
     }
 
@@ -204,7 +252,8 @@ export class Warmup {
     this.requests = this.requests.filter((r) => { if (!this.allWarm(r.root)) return true; r.resolve(); return false })
     this.stats.pending = this.queue.length; this.stats.compiling = this.compiling.size
     if (!this.stats.nearDone) this.stats.nearDone = !this.queue.some((u) => inView.has(u) || centre(u, _c).distanceTo(bike) < nearM) // everything on screen + around the start
-    this.stats.done = this.queue.length === 0
+    this.stats.variantPending = this.variantQueue.length
+    this.stats.done = this.queue.length === 0 && this.variantQueue.length === 0
   }
 }
 
