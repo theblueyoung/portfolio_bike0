@@ -3,14 +3,15 @@
 import * as THREE from 'three'
 import { buildLifesaving, objStats, LIFESAVING_BUDGET, FLAG, TOWER, disposeLifesaving } from '../src/scene/sydney/lifesaving.ts'
 import { buildPavilion } from '../src/scene/sydney/pavilion.ts'
-import { BEACH_EXAMPLE, WATER_Z } from '../src/scene/sydney/beachExample.ts'
+import { BEACH_EXAMPLE, WATER_Z, PROM_H } from '../src/scene/sydney/beachExample.ts'
+import { buildPromenade } from '../src/scene/sydney/promenade.ts'
 
 let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++ }
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3()
 
 function worldBox(o: THREE.Object3D) {
-  o.updateMatrixWorld(true)
+  o.updateWorldMatrix(true, true) // include parents (LOD levels sit under a positioned LOD)
   const b = new THREE.Box3()
   o.traverse((x) => {
     const im = x as THREE.InstancedMesh
@@ -87,7 +88,17 @@ ok(ex.lifesaving.tower.x > Math.min(...fx) && ex.lifesaving.tower.x < Math.max(.
 ok(ex.lifesaving.flags.every((f) => f[1] < WATER_Z && f[1] > tb.max.z), 'example: flags between the tower and the water line')
 ok(Math.abs(fx[1] - fx[0]) >= 30, `example: patrolled area width ${Math.abs(fx[1] - fx[0])} m (≥ 30)`)
 ok(tb.max.z < WATER_Z - 10, 'example: tower well above the water line')
-ok(fb.min.y > -0.01 && tb.min.y > -0.02, 'example: everything on the sand')
+ok(fb.min.y > -0.01 && tb.min.y > -0.02, 'example: flags and tower on the sand')
+ok(Math.abs(pb.min.y - PROM_H) < 0.05, `example: pavilion stands on the terrace at promenade level (base y ${pb.min.y.toFixed(2)})`)
+const pr = ex.promenade
+const prom = buildPromenade({ curve: new THREE.LineCurve3(new THREE.Vector3(pr.from[0], 0, pr.from[1]), new THREE.Vector3(pr.to[0], 0, pr.to[1])), width: pr.width, height: pr.height, stairs: pr.stairs, seaSide: 1 })
+const mb = worldBox(prom.structure)
+ok(mb.max.y < PROM_H + 0.15 && Math.abs(prom.layout.height - PROM_H) < 1e-6, 'example: promenade deck level matches the terrace')
+ok(pb.max.z <= pr.from[1] - pr.width / 2 + 0.6, `example: pavilion front (${pb.max.z.toFixed(1)}) behind the promenade's land edge (${(pr.from[1] - pr.width / 2).toFixed(1)})`)
+ok(!mb.intersectsBox(tb) && !mb.intersectsBox(fb), `example: tower and flags clear of the promenade and stairs (promenade max z ${mb.max.z.toFixed(1)})`)
+ok(mb.max.z <= ex.sand.from + pr.width / 2 + prom.layout.run + 0.5, 'example: stairs land on the sand strip')
+const sx = pr.stairs.map((f) => pr.from[0] + (pr.to[0] - pr.from[0]) * f)
+ok(sx.every((x) => Math.abs(x) < Math.max(...fx) + 30), `example: stairs at x ${sx.map((x) => x.toFixed(0)).join(', ')} reach the patrolled area`)
 
 console.log(fail ? `\n${fail} check(s) failed` : '\nall checks passed')
 process.exit(fail ? 1 : 0)
