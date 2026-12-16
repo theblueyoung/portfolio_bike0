@@ -22,6 +22,7 @@ export default function Prewarm({ onDone }: { onDone: () => void }) {
       Object.assign(window as unknown as object, { __warm: warmup })
       const b = Number(new URLSearchParams(location.search).get('warmBudget')) // debug knob: slow the warm-up down for tests
       if (b > 0) warmup.fixedCap = b
+      if (new URLSearchParams(location.search).get('warmBoost') === '0') warmup.boost = false // debug: no jump boost
     }
     // context lost → restored (GPU reset, driver update, too many contexts…): three rebuilds its state on its own listener
     // (registered first, so it has run by now), but every program / buffer / texture is gone — warm everything again

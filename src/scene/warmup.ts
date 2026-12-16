@@ -107,7 +107,7 @@ function centre(u: Unit, out: THREE.Vector3) {
   return out.copy(_s.copy(bs).applyMatrix4(u.matrixWorld).center)
 }
 
-export interface WarmStats { generation: number; units: number; warmed: number; pending: number; variantPending: number; compiling: number; passes: number; dupes: number; gatedFrames: number; done: boolean; nearDone: boolean }
+export interface WarmStats { generation: number; units: number; warmed: number; pending: number; variantPending: number; compiling: number; passes: number; passMs: number; tickMs: number; dupes: number; gatedFrames: number; done: boolean; nearDone: boolean }
 
 /** One warm-up queue per renderer (the app has one Canvas). */
 export class Warmup {
@@ -123,12 +123,13 @@ export class Warmup {
   urgent = new WeakSet<Unit>()
   gated: Unit[] = []                          // units left out of the current frame (jump in flight, not warm yet)
   generation = 1
-  stats: WarmStats = { generation: 1, units: 0, warmed: 0, pending: 0, variantPending: 0, compiling: 0, passes: 0, dupes: 0, gatedFrames: 0, done: false, nearDone: false }
+  stats: WarmStats = { generation: 1, units: 0, warmed: 0, pending: 0, variantPending: 0, compiling: 0, passes: 0, passMs: 0, tickMs: 0, dupes: 0, gatedFrames: 0, done: false, nearDone: false }
   inPass = false
   frame = 0
   budgetMs = 4                                // per-frame upload budget (ms of CPU in the pass)
   cap = 24                                    // units per pass, adapted to the budget
   fixedCap = 0                                // debug (?warmBudget=n): fixed units per pass outside jumps (slow warm-up for tests)
+  boost = true                                // debug (?warmBoost=0): no jump boost, so a jump can land mid-warm-up (tests)
   lost = false
   /** render targets the scene is also drawn into (mirrors): 1×1 stand-ins whose program variants are warmed too */
   targets: { rt: THREE.WebGLRenderTarget; layers: () => THREE.Layers | null }[] = []
@@ -210,9 +211,14 @@ export class Warmup {
 
   /**
    * One frame of work, right before the normal render. `focus` = where the bike is (or the jump destination while
-   * `fast`); `nearM` = radius that has to be warm before the loading screen may lift.
+   * `jumping`); `nearM` = radius that has to be warm before the loading screen may lift.
    */
-  tick(focus: THREE.Vector3, bike: THREE.Vector3, fast: boolean, nearM: number) {
+  tick(focus: THREE.Vector3, bike: THREE.Vector3, jumping: boolean, nearM: number) {
+    const t0 = performance.now()
+    try { this.step(focus, bike, jumping, nearM) } finally { this.stats.tickMs += performance.now() - t0 }
+  }
+  private step(focus: THREE.Vector3, bike: THREE.Vector3, jumping: boolean, nearM: number) {
+    const fast = jumping && this.boost
     const gl = this.gl, scene = this.scene, camera = this.camera
     if (!gl || !scene || !camera || this.lost || gl.getContext().isContextLost()) return
     this.frame++
@@ -278,7 +284,7 @@ export class Warmup {
       } finally { this.inPass = false }
       const ms = performance.now() - p0 // over budget → smaller batches next frame, well under → bigger
       if (!boot) this.cap = ms > this.budgetMs ? Math.max(4, this.cap >> 1) : ms < this.budgetMs / 2 ? Math.min(128, this.cap + 8) : this.cap
-      this.stats.passes++
+      this.stats.passes++; this.stats.passMs += ms
       for (const u of batch) { if (this.warm.has(u)) this.stats.dupes++; this.warm.add(u); this.warmList.push(u); this.queued.delete(u); this.stats.warmed++ }
       const set = new Set(batch); this.queue = this.queue.filter((u) => !set.has(u))
     }

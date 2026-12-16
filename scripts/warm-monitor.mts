@@ -39,7 +39,8 @@ export const MONITOR = `(() => {
     }
     const j = w.__journey, st = w.__warm ? w.__warm.stats : null
     w.__mon.frames.push({ now, dt: now - last, tag: w.__mon.tag, cur: j ? j.current : -1, fast: j ? j.fast : false,
-      mp: cur.p, mt: cur.t, mg: cur.g, glb: glbShown(), pending: st ? st.pending : -1, done: st ? st.done : false, gen: st ? st.generation : 0 })
+      mp: cur.p, mt: cur.t, mg: cur.g, glb: glbShown(), pending: st ? st.pending : -1, done: st ? st.done : false, gen: st ? st.generation : 0,
+      pm: st ? st.passMs : 0, tm: st ? st.tickMs : 0, gf: st ? st.gatedFrames : 0 })
     w.__mon.main.p += cur.p; w.__mon.main.t += cur.t; w.__mon.main.g += cur.g
     cur = { p: 0, t: 0, g: 0 }; last = now
     requestAnimationFrame(tick)
@@ -47,7 +48,7 @@ export const MONITOR = `(() => {
   requestAnimationFrame(tick)
 })()`
 
-export type Frame = { now: number; dt: number; tag: string; cur: number; fast: boolean; mp: number; mt: number; mg: number; glb: string; pending: number; done: boolean; gen: number }
+export type Frame = { now: number; dt: number; tag: string; cur: number; fast: boolean; mp: number; mt: number; mg: number; glb: string; pending: number; done: boolean; gen: number; pm: number; tm: number; gf: number }
 export const work = (f: Frame) => f.mp + f.mt + f.mg
 export const sumWork = (fs: Frame[]) => fs.reduce((s, f) => ({ p: s.p + f.mp, t: s.t + f.mt, g: s.g + f.mg }), { p: 0, t: 0, g: 0 })
 export const fmtWork = (w: { p: number; t: number; g: number }) => `programs +${w.p}, textures +${w.t}, geometries +${w.g}`
