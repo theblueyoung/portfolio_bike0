@@ -10,11 +10,14 @@ import { MODELS } from '../../config/models'
 const url = (p: string) => import.meta.env.BASE_URL + p
 export const preloadModels = () => { for (const p of [MODELS.bike, MODELS.character]) if (p) useGLTF.preload(url(p)) }
 const shadows = (o: THREE.Object3D) => o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = false } })
+// SkinnedMesh bounds are computed in bind pose, so a narrow portrait frustum can cull the posed rider mid-ride.
+// The rider is always on screen anyway: skip culling for skinned meshes only.
+const keepSkinned = (o: THREE.Object3D) => o.traverse((c) => { if ((c as THREE.SkinnedMesh).isSkinnedMesh) c.frustumCulled = false })
 
 /** Bike GLB: spins nodes named Wheel_F / Wheel_R / Crank (optional Pedal_L / Pedal_R stay level). */
 export function GlbBike({ path }: { path: string }) {
   const { scene } = useGLTF(url(path))
-  const obj = useMemo(() => { const c = cloneSkinned(scene); shadows(c); return c }, [scene])
+  const obj = useMemo(() => { const c = cloneSkinned(scene); shadows(c); keepSkinned(c); return c }, [scene])
   const n = useMemo(() => ({ f: obj.getObjectByName('Wheel_F'), r: obj.getObjectByName('Wheel_R'), c: obj.getObjectByName('Crank'), pl: obj.getObjectByName('Pedal_L'), pr: obj.getObjectByName('Pedal_R') }), [obj])
   useFrame(() => {
     const w = wheelAngle(), c = crankAngle()
@@ -40,7 +43,7 @@ export function pickPedalClip(clips: THREE.AnimationClip[]) { return clips.find(
 export function GlbCharacter({ path }: { path: string }) {
   const { scene, animations } = useGLTF(url(path))
   // SkeletonUtils.clone rebinds SkinnedMesh to the cloned bones (plain scene.clone keeps pointing at the original skeleton)
-  const obj = useMemo(() => { const c = cloneSkinned(scene); shadows(c); return c }, [scene])
+  const obj = useMemo(() => { const c = cloneSkinned(scene); shadows(c); keepSkinned(c); return c }, [scene])
   const clip = useMemo(() => pickPedalClip(animations), [animations])
   // Own mixer bound to the cloned skeleton. drei's useAnimations resolves its root from a ref that is still null on the
   // first render, which left the clip bound to nothing (the legs never moved from the bind pose).
