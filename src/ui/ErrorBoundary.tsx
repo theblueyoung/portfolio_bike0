@@ -12,7 +12,7 @@ class EB extends Component<WithTranslation & { children: ReactNode }, { err: boo
       <div className="error">
         <h2>{t('errorTitle')}</h2><p>{t('errorBody')}</p>
         <button className="cta" onClick={() => location.reload()}>{t('reload')}</button>
-        <button className="ghost" onClick={() => { this.setState({ err: false }); go('#works') }}>Works</button>
+        <button className="ghost" onClick={() => { this.setState({ err: false }); go('#works') }}>{t('ui:works')}</button>
       </div>
     )
   }
