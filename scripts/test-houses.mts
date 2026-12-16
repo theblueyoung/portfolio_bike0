@@ -23,12 +23,24 @@ for (const style of ['federation', 'weatherboard', 'terrace'] as const) {
   const gb = new THREE.Box3().setFromObject(glass)
   ok(gb.max.z > d / 2 - 0.1, `${style}: windows on the street-facing (+Z) facade`)
   // roof faces point up
-  const rn = (h.high.getObjectByName('house-roofs') as THREE.Mesh).geometry.attributes.normal.array as Float32Array
-  let bad = 0; for (let i = 1; i < rn.length; i += 3) if (rn[i] <= 0.05) bad++
+  const rn = (h.high.getObjectByName('house-roofs') as THREE.Mesh).geometry.attributes.normal // normalised int8
+  let bad = 0; for (let i = 0; i < rn.count; i++) if (rn.getY(i) <= 0.05) bad++
   ok(bad === 0, `${style}: all roof faces point upward (${bad} bad normals)`)
   // walls are not covered by nothing: walls bucket present, roof sits above the eaves
   const wb = new THREE.Box3().setFromObject(h.high.getObjectByName('house-walls')!), rb = new THREE.Box3().setFromObject(h.high.getObjectByName('house-roofs')!)
   ok(rb.max.y >= wb.max.y - 1.3, `${style}: roof top ${rb.max.y.toFixed(2)} ≥ wall top ${wb.max.y.toFixed(2)} − parapet`)
+}
+
+// build cost (one street of houses is built synchronously on mount: keep it well under a frame budget's worth of hitch)
+{
+  const lots0 = [...lotsAlong(new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -240)), { side: 1, setback: 12, spacing: 13, seed: 3 }), ...lotsAlong(new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -240)), { side: -1, setback: 12, spacing: 13, seed: 4 })]
+  buildHouses({ lots: lots0 }) // warm-up
+  const ts: number[] = []; let hh!: ReturnType<typeof buildHouses>
+  for (let i = 0; i < 5; i++) { const t = performance.now(); hh = buildHouses({ lots: lots0 }); ts.push(performance.now() - t) }
+  let bytes = 0; hh.lod.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const at of Object.values(m.geometry.attributes)) bytes += (at as THREE.BufferAttribute).array.byteLength })
+  const med = ts.sort((x, y) => x - y)[2], perVert = bytes / hh.lod.children.reduce((n, c) => { let k = 0; c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) k += m.geometry.attributes.position.count }); return n + k }, 0)
+  ok(med < 40, `build: ${lots0.length} houses in ${med.toFixed(1)} ms (node, median of 5; < 40)`)
+  ok(perVert <= 20, `build: ${perVert.toFixed(0)} B/vertex on the GPU (f32 position, int8 normal, uint8 colour + pattern; ≤ 20)`)
 }
 
 // determinism + variety on a street of 30 lots
@@ -40,8 +52,8 @@ ok(hash(a.high) === hash(b.high), `street: deterministic for the same seeds (${l
 const styles = new Set(a.meta.map((m) => m.style))
 ok(styles.size === 3, `street: all three styles present (${[...styles].join(', ')})`)
 const colours = new Set<string>()
-const wc = (a.high.getObjectByName('house-walls') as THREE.Mesh).geometry.attributes.color.array as Float32Array
-for (let i = 0; i < wc.length; i += 3 * 36) colours.add(`${wc[i].toFixed(2)},${wc[i + 1].toFixed(2)},${wc[i + 2].toFixed(2)}`)
+const wc = (a.high.getObjectByName('house-walls') as THREE.Mesh).geometry.attributes.color // normalised uint8
+for (let i = 0; i < wc.count; i += 36) colours.add(`${wc.getX(i).toFixed(2)},${wc.getY(i).toFixed(2)},${wc.getZ(i).toFixed(2)}`)
 ok(colours.size >= 6, `street: wall colour variety (${colours.size} distinct)`)
 const s = houseStats(a.high), l = houseStats(a.low)
 ok(s.drawCalls <= HOUSES_BUDGET.high.drawCalls, `street: ${lots.length} houses in ${s.drawCalls} draw calls (${s.triangles} tris, ${(s.triangles / lots.length).toFixed(0)}/house)`)

@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { releaseTree, LOD_HYSTERESIS } from './release'
 
 /**
@@ -40,18 +39,55 @@ function rng(seed: number) { let a = seed >>> 0 || 1; return () => { a |= 0; a =
 const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length) % a.length]
 
 // ---------- geometry buckets ----------
-type Bucket = THREE.BufferGeometry[]
+// Vertices are written straight into one growable buffer per bucket (no per-part BufferGeometry, no merge pass):
+// position f32 ×3, normal i8 ×3 (normalised), colour u8 ×3 (normalised), pattern id u8 — 19 B/vertex instead of 40.
+const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3(), _c = new THREE.Color()
+class Bucket {
+  p = new Float32Array(3 * 2048); n = new Int8Array(3 * 2048); c = new Uint8Array(3 * 2048); t = new Uint8Array(2048); count = 0
+  private grow(k: number) {
+    if (this.count + k <= this.t.length) return
+    const cap = Math.max(this.t.length * 2, this.count + k)
+    const g = <T extends Float32Array | Int8Array | Uint8Array>(a: T, w: number) => { const b = new (a.constructor as new (n: number) => T)(cap * w); b.set(a); return b }
+    this.p = g(this.p, 3); this.n = g(this.n, 3); this.c = g(this.c, 3); this.t = g(this.t, 1)
+  }
+  /** append triangles (non-indexed position / normal arrays, local) transformed by M, in one colour and pattern */
+  add(pos: ArrayLike<number>, nor: ArrayLike<number>, M: THREE.Matrix4, hex: string, pat: number) {
+    const k = pos.length / 3; this.grow(k); _nm.getNormalMatrix(M); _c.set(hex)
+    const r = Math.round(_c.r * 255), gg = Math.round(_c.g * 255), b = Math.round(_c.b * 255)
+    for (let i = 0; i < k; i++) {
+      const o = this.count * 3
+      _v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).applyMatrix4(M); this.p[o] = _v.x; this.p[o + 1] = _v.y; this.p[o + 2] = _v.z
+      _n.set(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]).applyMatrix3(_nm).normalize()
+      this.n[o] = Math.round(_n.x * 127); this.n[o + 1] = Math.round(_n.y * 127); this.n[o + 2] = Math.round(_n.z * 127)
+      this.c[o] = r; this.c[o + 1] = gg; this.c[o + 2] = b; this.t[this.count] = pat; this.count++
+    }
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry(), n = this.count
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, n * 3), 3, true))
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n * 3), 3, true))
+    g.setAttribute('aPat', new THREE.BufferAttribute(this.t.slice(0, n), 1))
+    g.computeBoundingBox(); g.computeBoundingSphere()
+    return g
+  }
+}
 interface Buckets { wall: Bucket; roof: Bucket; trim: Bucket; glass: Bucket; low: Bucket }
 
-function attrs(g: THREE.BufferGeometry, hex: string, pat: number) {
+// unit box (±0.5) as non-indexed triangles + flat normals, shared by every box()
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed()
+const UB_P = UNIT_BOX.attributes.position.array as Float32Array, UB_N = UNIT_BOX.attributes.normal.array as Float32Array
+const _bm = new THREE.Matrix4(), _bs = new THREE.Vector3(), _bp = new THREE.Vector3(), _bq = new THREE.Quaternion()
+/** append an axis-aligned box (centre c, size s, local) transformed by M */
+function addBox(b: Bucket, M: THREE.Matrix4, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, hex: string, pat: number) {
+  _bm.compose(_bp.set(cx, cy, cz), _bq, _bs.set(sx, sy, sz)).premultiply(M)
+  b.add(UB_P, UB_N, _bm, hex, pat)
+}
+/** append a (non-indexed) geometry with normals, transformed by M */
+function addGeo(b: Bucket, M: THREE.Matrix4, g: THREE.BufferGeometry, hex: string, pat: number) {
   const n = g.index ? g.toNonIndexed() : g
-  const c = new THREE.Color(hex), cnt = n.attributes.position.count
-  const col = new Float32Array(cnt * 3), p = new Float32Array(cnt).fill(pat)
-  for (let i = 0; i < cnt; i++) c.toArray(col, i * 3)
-  n.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  n.setAttribute('aPat', new THREE.BufferAttribute(p, 1))
-  if (n.attributes.uv) n.deleteAttribute('uv')
-  return n
+  if (!n.attributes.normal) n.computeVertexNormals()
+  b.add(n.attributes.position.array as ArrayLike<number>, n.attributes.normal.array as ArrayLike<number>, M, hex, pat)
 }
 function tri(pos: number[]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g }
 /** make every triangle face away from `ref` (roof surfaces, gable ends) */
@@ -68,9 +104,9 @@ function orientFrom(g: THREE.BufferGeometry, ref: THREE.Vector3) {
 
 class HouseBuilder {
   constructor(private B: Buckets, private M: THREE.Matrix4) {}
-  private put(b: Bucket, g: THREE.BufferGeometry, hex: string, pat: number) { b.push(attrs(g, hex, pat).applyMatrix4(this.M)) }
+  private put(b: Bucket, g: THREE.BufferGeometry, hex: string, pat: number) { addGeo(b, this.M, g, hex, pat) }
   box(b: keyof Buckets, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, hex: string, pat: number = PAT.plain) {
-    this.put(this.B[b], new THREE.BoxGeometry(sx, sy, sz).translate(cx, cy, cz), hex, pat)
+    addBox(this.B[b], this.M, cx, cy, cz, sx, sy, sz, hex, pat)
   }
   /** hip roof over w×d at eave height y (centre cx,cz), overhang ov; ridge along the longer side */
   hip(cx: number, cz: number, w: number, d: number, y: number, h: number, ov: number, hex: string, pat: number) {
@@ -205,11 +241,11 @@ function lowMassing(L: Bucket, M: THREE.Matrix4, style: HouseStyle, look: Look) 
   const { w, d } = STYLE_SIZE[style]
   const hgt = style === 'terrace' ? 7.8 : style === 'federation' ? 3.65 : 3.45
   const wall = shade(look.wall, LOW_SHADE.wall), roofHex = shade(look.roof, LOW_SHADE.roof)
-  L.push(attrs(new THREE.BoxGeometry(w, hgt, d).translate(0, hgt / 2, 0), wall, 0).applyMatrix4(M))
+  addBox(L, M, 0, hgt / 2, 0, w, hgt, d, wall, 0)
   if (style !== 'terrace') {
     const rh = style === 'federation' ? 3.6 : 2.6, W = w / 2 + 0.5, D = d / 2 + 0.5
     const pos = [-W, hgt, D, W, hgt, D, 0, hgt + rh, 0, W, hgt, D, W, hgt, -D, 0, hgt + rh, 0, W, hgt, -D, -W, hgt, -D, 0, hgt + rh, 0, -W, hgt, -D, -W, hgt, D, 0, hgt + rh, 0]
-    L.push(attrs(orientFrom(tri(pos), new THREE.Vector3(0, hgt - 4, 0)), roofHex, 0).applyMatrix4(M))
+    addGeo(L, M, orientFrom(tri(pos), new THREE.Vector3(0, hgt - 4, 0)), roofHex, 0)
   }
 }
 
@@ -267,7 +303,7 @@ const STYLES: HouseStyle[] = ['federation', 'weatherboard', 'terrace']
 
 /** Build all houses. Returns the LOD (high = 4 merged meshes, low = 1 merged mesh) and per-house metadata. */
 export function buildHouses(o: HouseOptions, mats: HouseMaterials = houseMaterials()) {
-  const B: Buckets = { wall: [], roof: [], trim: [], glass: [], low: [] }
+  const B: Buckets = { wall: new Bucket(), roof: new Bucket(), trim: new Bucket(), glass: new Bucket(), low: new Bucket() }
   const meta: { style: HouseStyle; seed: number; matrix: THREE.Matrix4 }[] = []
   o.lots.forEach((lot, i) => {
     const seed = lot.seed ?? (i * 7919 + 17)
@@ -281,7 +317,7 @@ export function buildHouses(o: HouseOptions, mats: HouseMaterials = houseMateria
   })
   const cast = o.castShadow ?? true
   const mesh = (list: Bucket, mat: THREE.Material, name: string, castS: boolean) => {
-    const m = new THREE.Mesh(list.length ? mergeGeometries(list)! : new THREE.BufferGeometry(), mat)
+    const m = new THREE.Mesh(list.geometry(), mat)
     m.name = name; m.castShadow = castS; m.receiveShadow = true; return m
   }
   const high = new THREE.Group(); high.name = 'houses-high'
