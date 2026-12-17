@@ -71,6 +71,11 @@ export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: 
   // variants are warmed separately, a few units per frame (see Warmup.addTarget)
   scene.traverse((o) => { if (isMirror(o)) { mirrors.push([o, o.onBeforeRender]); o.onBeforeRender = noop } })
   const show = (o: THREE.Object3D) => { if (!o.visible) { vis.push([o, false]); o.visible = true } }
+  // lights keep the state the real frame has: a light inside a hidden group (a house's lamps, off until you arrive) must
+  // stay off even when its group is shown for the pass — otherwise the pass links every program for N more lights than
+  // compileAsync and the real frame use (numPointLights is in the key: MacBook, up to 45 re-links in one pass)
+  const lightOff: THREE.Object3D[] = []
+  scene.traverse((o) => { if ((o as THREE.Light).isLight && !shown(o)) lightOff.push(o) })
   if (only) {
     const keep = new Set<THREE.Object3D>()
     for (const u of only) {
@@ -79,8 +84,9 @@ export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: 
     }
     scene.traverse((o) => { if (!keep.has(o) && isRenderable(o) && o.visible) { vis.push([o, true]); o.visible = false } })
   } else {
-    scene.traverse((o) => { show(o); if (o.frustumCulled) { culled.push(o); o.frustumCulled = false } })
+    scene.traverse((o) => { if (!(o as THREE.Light).isLight) show(o); if (o.frustumCulled) { culled.push(o); o.frustumCulled = false } })
   }
+  for (const l of lightOff) if (l.visible) { vis.push([l, true]); l.visible = false }
   const vp = gl.getViewport(new THREE.Vector4()), sc = gl.getScissor(new THREE.Vector4()), test = gl.getScissorTest(), rt0 = gl.getRenderTarget()
   const au = gl.shadowMap.autoUpdate
   try {
