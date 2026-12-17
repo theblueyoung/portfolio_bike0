@@ -32,6 +32,11 @@ import * as THREE from 'three'
  *   get the variant, compiled through a camera with the same layers (lights are filtered by layers as well, so the key
  *   matches what the mirror really draws). The screen pass always runs last in a tick, because three's next shadow pass
  *   reuses the light setup of the last render / compile.
+ * - lamps in hidden groups (PM-0817/0838; GlebeHome's point lights, on only while the house is shown): the light count
+ *   is in the program key. A unit inside such a group is compiled and drawn with the group's lamps on (that is how it is
+ *   always seen); every other unit with them off. Once everything is warm and the page is idle, the lit units near the
+ *   lamps also get their lamps-on variant (+ the shadow depth programs for that light count), a few per frame, so
+ *   arriving at the house links nothing. Not done before the loading screen, while riding or during a jump.
  */
 
 /**
@@ -64,18 +69,24 @@ const isRenderable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as TH
  * textures are uploaded and the programs for this exact render state (lights, fog, shadows, tone mapping) exist.
  * With `only`, every other renderable is hidden for the pass; everything is restored afterwards.
  */
-export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, only?: Iterable<THREE.Object3D>, target?: THREE.WebGLRenderTarget) {
+export function uploadPass(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, only?: Iterable<THREE.Object3D>, target?: THREE.WebGLRenderTarget, ctx: Iterable<THREE.Object3D> = []) {
   const vis: [THREE.Object3D, boolean][] = [], culled: THREE.Object3D[] = [], mirrors: [THREE.Object3D, THREE.Object3D['onBeforeRender']][] = []
   // a mirror (three's Reflector) re-renders the whole scene into its own target from onBeforeRender: inside a warm pass
   // that would compile every reflected material's render-target variant at once (the 1 s stall) — skip it here, those
   // variants are warmed separately, a few units per frame (see Warmup.addTarget)
   scene.traverse((o) => { if (isMirror(o)) { mirrors.push([o, o.onBeforeRender]); o.onBeforeRender = noop } })
   const show = (o: THREE.Object3D) => { if (!o.visible) { vis.push([o, false]); o.visible = true } }
-  // lights keep the state the real frame has: a light inside a hidden group (a house's lamps, off until you arrive) must
-  // stay off even when its group is shown for the pass — otherwise the pass links every program for N more lights than
-  // compileAsync and the real frame use (numPointLights is in the key: MacBook, up to 45 re-links in one pass)
+  // lights get the state the units' real frames have (PM-0817/0838): a lamp in a hidden group (a house's lamps, off until
+  // you arrive) is on exactly when that group is shown — i.e. for units inside the group (their hidden ancestors) and for
+  // the light context `ctx` (hidden nodes taken as shown: the lamps-on variant of the units around it). Every other light
+  // in a hidden group stays off even if its group is shown for the pass (numPointLights is in the program key: MacBook,
+  // up to 45 re-links in one pass when a batch's lamps came on for all of it). Callers group units by context.
+  const on = new Set<THREE.Object3D>(ctx)
+  if (only) for (const u of only) for (const p of hiddenAncestors(u)) on.add(p)
+  const lit = (o: THREE.Object3D) => { if (!o.visible) return false; for (let p = o.parent; p; p = p.parent) if (!p.visible && !on.has(p)) return false; return true }
   const lightOff: THREE.Object3D[] = []
-  scene.traverse((o) => { if ((o as THREE.Light).isLight && !shown(o)) lightOff.push(o) })
+  scene.traverse((o) => { if ((o as THREE.Light).isLight && !lit(o)) lightOff.push(o) })
+  for (const n of on) show(n)
   if (only) {
     const keep = new Set<THREE.Object3D>()
     for (const u of only) {
@@ -107,6 +118,19 @@ type Unit = THREE.Object3D
 const _c = new THREE.Vector3(), _s = new THREE.Sphere(), _m = new THREE.Matrix4(), _f = new THREE.Frustum()
 /** visible itself and through all its parents */
 const shown = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true }
+/** the hidden ancestors of `o` (not `o` itself): its light context — the lamps in them are on whenever `o` is drawn */
+function hiddenAncestors(o: THREE.Object3D) { const r: THREE.Object3D[] = []; for (let p = o.parent; p; p = p.parent) if (!p.visible) r.push(p); return r }
+const ctxKey = (ns: THREE.Object3D[]) => ns.map((n) => n.id).join(',')
+/** run `fn` with `nodes` shown (compileAsync gathers its lights from what is visible); restored afterwards */
+function withShown<T>(nodes: THREE.Object3D[], fn: () => T): T {
+  const hid = nodes.filter((n) => !n.visible); for (const n of hid) n.visible = true
+  try { return fn() } finally { for (const n of hid) n.visible = false }
+}
+/** materials whose program depends on the lights (three: needsLights) */
+const litMat = (m: THREE.Material) => { const x = m as THREE.Material & Record<string, boolean>; return !!(x.isMeshLambertMaterial || x.isMeshPhongMaterial || x.isMeshStandardMaterial || x.isMeshToonMaterial || x.isShadowMaterial || (x.isShaderMaterial && x.lights)) }
+const isLit = (u: THREE.Object3D) => { const m = (u as THREE.Mesh).material; return !!m && (Array.isArray(m) ? m.some(litMat) : litMat(m)) }
+/** world-space bounding radius of a renderable, its centre into `out` (0 without bounds) */
+function radiusAt(u: Unit, out: THREE.Vector3) { _s.radius = 0; centre(u, out); return _s.radius }
 /** world-space centre of a renderable (instanced chunks: their own bounds) */
 function centre(u: Unit, out: THREE.Vector3) {
   const m = u as THREE.Mesh
@@ -115,7 +139,7 @@ function centre(u: Unit, out: THREE.Vector3) {
   return out.copy(_s.copy(bs).applyMatrix4(u.matrixWorld).center)
 }
 
-export interface WarmStats { generation: number; units: number; warmed: number; pending: number; variantPending: number; compiling: number; passes: number; passMs: number; tickMs: number; dupes: number; gatedFrames: number; done: boolean; nearDone: boolean }
+export interface WarmStats { generation: number; units: number; warmed: number; pending: number; variantPending: number; compiling: number; passes: number; passMs: number; tickMs: number; dupes: number; gatedFrames: number; done: boolean; nearDone: boolean; lampPending: number; lampWarmed: number }
 
 /** One warm-up queue per renderer (the app has one Canvas). */
 export class Warmup {
@@ -131,7 +155,7 @@ export class Warmup {
   urgent = new WeakSet<Unit>()
   gated: Unit[] = []                          // units left out of the current frame (jump in flight, not warm yet)
   generation = 1
-  stats: WarmStats = { generation: 1, units: 0, warmed: 0, pending: 0, variantPending: 0, compiling: 0, passes: 0, passMs: 0, tickMs: 0, dupes: 0, gatedFrames: 0, done: false, nearDone: false }
+  stats: WarmStats = { generation: 1, units: 0, warmed: 0, pending: 0, variantPending: 0, compiling: 0, passes: 0, passMs: 0, tickMs: 0, dupes: 0, gatedFrames: 0, done: false, nearDone: false, lampPending: 0, lampWarmed: 0 }
   inPass = false
   frame = 0
   budgetMs = 4                                // per-frame upload budget (ms of CPU in the pass)
@@ -154,6 +178,13 @@ export class Warmup {
   quietMs = 500                               // after an input: only on-screen units for this long
   private viewCam: THREE.Camera | null = null  // the view camera with a target's layers (lights are filtered by layers too: same key)
   private prime = true                        // next tick: an empty pass that allocates the render targets (shadow map)
+  /** lamps in hidden groups (PM-0838): context key → the hidden nodes and the lamps' positions */
+  private lamps = new Map<string, { ctx: THREE.Object3D[]; at: THREE.Vector3[] }>()
+  lampM = 400                                 // lit units this close to a hidden lamp get its lamps-on variant (idle only)
+  private lampDone = new WeakMap<Unit, Set<string>>()  // unit → lamp contexts warmed
+  private lampBusy = new WeakMap<Unit, Set<string>>()  // compiling
+  private lampReady: { u: Unit; key: string }[] = []   // compiled, pass pending
+  private lampShadow = new Set<string>()                // lamp contexts whose shadow depth programs are warm
 
   attach(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) { this.gl = gl; this.scene = scene; this.camera = camera; this.scan() }
 
@@ -162,6 +193,7 @@ export class Warmup {
     this.generation++; this.warm = new WeakSet(); this.compiled = new WeakMap(); this.compiling.clear()
     this.queue = []; this.queued = new WeakSet(); this.warmList = []; this.variantQueue = []; this.stats.warmed = 0; this.stats.done = false; this.stats.nearDone = false
     this.stats.generation = this.generation; this.prime = true; this.reflected = false
+    this.lampDone = new WeakMap(); this.lampBusy = new WeakMap(); this.lampReady = []; this.lampShadow.clear(); this.stats.lampWarmed = 0
     this.scan()
   }
 
@@ -169,7 +201,12 @@ export class Warmup {
   scan() {
     const scene = this.scene; if (!scene) return
     let n = 0
+    this.lamps.clear()
     scene.traverse((o) => {
+      if ((o as THREE.Light).isLight && o.visible) {
+        const ctx = hiddenAncestors(o)
+        if (ctx.length) { const k = ctxKey(ctx), e = this.lamps.get(k) ?? { ctx, at: [] }; e.at.push(o.getWorldPosition(new THREE.Vector3())); this.lamps.set(k, e) }
+      }
       if (!isRenderable(o)) return
       n++
       if (isMirror(o)) this.addMirror(o)
@@ -255,6 +292,86 @@ export class Warmup {
 
   private allWarm(root: THREE.Object3D) { let ok = true; root.traverse((o) => { if (ok && isRenderable(o) && !this.warm.has(o)) ok = false }); return ok }
 
+  /** start compileAsync for `u`'s screen variant (+ each target's, render target bound: it's in the key); → [jobs, layered camera used] */
+  private compileFor(u: Unit, targets: boolean): [Promise<unknown>[], boolean] {
+    const gl = this.gl!, scene = this.scene!, camera = this.camera!
+    const jobs: Promise<unknown>[] = [gl.compileAsync(u, camera, scene)], rt0 = gl.getRenderTarget()
+    let layered = false
+    if (targets) for (const t of this.targets) if (this.inTarget(u, t)) { const c = this.camFor(t, camera); layered ||= c !== camera; gl.setRenderTarget(t.rt); jobs.push(gl.compileAsync(u, c, scene)) }
+    gl.setRenderTarget(rt0)
+    return [jobs, layered]
+  }
+  /** target passes for `tgt`, then a screen pass for `scr`, in light context `ctx`; → layered camera used */
+  private passes(tgt: Unit[], scr: Unit[], ctx: THREE.Object3D[] = []) {
+    const gl = this.gl!, scene = this.scene!, camera = this.camera!
+    let layered = false
+    for (const t of this.targets) {
+      const us = tgt.filter((u) => this.inTarget(u, t)), c = this.camFor(t, camera)
+      if (us.length) { uploadPass(gl, scene, c, us, t.rt, ctx); layered ||= c !== camera }
+    }
+    if (scr.length) uploadPass(gl, scene, camera, scr, undefined, ctx)
+    return layered
+  }
+
+  private lampSig = ''                         // warmList length + lamp contexts when nothing was left to do
+  /** lamps-on variants (see step 3c): passes for what compiled since the last frame, then the next few compiles */
+  private warmLamps(gen: number, nT: number) {
+    const sig = this.warmList.length + '|' + [...this.lamps.keys()].join(';')
+    if (sig === this.lampSig && !this.lampReady.length) return
+    const gl = this.gl!, scene = this.scene!, camera = this.camera!
+    const ready = this.lampReady; this.lampReady = []
+    const byKey = new Map<string, Unit[]>()
+    for (const r of ready) if (this.inScene(r.u)) { let l = byKey.get(r.key); if (!l) byKey.set(r.key, l = []); l.push(r.u) }
+    let starts = 8, pending = 0, busy = 0
+    this.inPass = true
+    const p0 = performance.now()
+    try {
+      for (const [k, us] of byKey) {
+        const L = this.lamps.get(k)
+        if (L) this.passes(us, us, L.ctx)
+        for (const u of us) { let d = this.lampDone.get(u); if (!d) this.lampDone.set(u, d = new Set()); d.add(k); this.stats.lampWarmed++ }
+      }
+      for (const [k, L] of this.lamps) for (const u of this.warmList) {
+        // units inside a hidden group already have their own context (its lamps on); lights don't matter to unlit ones
+        if (this.lampDone.get(u)?.has(k) || !isLit(u) || hiddenAncestors(u).length) continue
+        if (this.lampBusy.get(u)?.has(k)) { busy++; continue }
+        // distance to the unit's bounds, not its centre: a road / terrain chunk centred far away can pass right by the lamp
+        const r = radiusAt(u, _c); if (!L.at.some((a) => a.distanceTo(_c) - r < this.lampM)) continue
+        pending++
+        if (starts-- <= 0) continue
+        let b = this.lampBusy.get(u); if (!b) this.lampBusy.set(u, b = new Set()); b.add(k)
+        const [jobs] = withShown(L.ctx, () => this.compileFor(u, nT > 0))
+        Promise.all(jobs).catch(() => {}).finally(() => {
+          if (gen !== this.generation) return
+          this.lampBusy.get(u)?.delete(k); this.lampReady.push({ u, key: k })
+        })
+      }
+      // shadow depth programs: three's shadow pass runs with the light setup of the PREVIOUS render, so on the frame after
+      // the lamps come on every kind of caster links a depth program for the new light count. Once per context, when
+      // its lit units are done: two lamps-on passes in a row over one caster of each kind (depth material, instancing).
+      let shadows = false
+      if (!pending && !busy && !byKey.size) for (const [k, L] of this.lamps) {
+        if (this.lampShadow.has(k)) continue
+        const kinds = new Map<string, Unit>()
+        for (const u of this.warmList) if (u.castShadow && !hiddenAncestors(u).length) {
+          const m = u as THREE.Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean; isBatchedMesh?: boolean }
+          const kk = `${m.customDepthMaterial?.id ?? '-'}|${!!m.isInstancedMesh}|${!!m.isSkinnedMesh}|${!!m.isBatchedMesh}|${!!m.morphTargetInfluences}`
+          if (!kinds.has(kk)) kinds.set(kk, u)
+        }
+        const us = [...kinds.values()]
+        uploadPass(gl, scene, camera, us, undefined, L.ctx); uploadPass(gl, scene, camera, us, undefined, L.ctx)
+        this.lampShadow.add(k); shadows = true
+      }
+      // compiled / drawn with the lamps on: put the frame's light setup back (see the screen pass in step 2)
+      if (byKey.size || starts < 8 || shadows) uploadPass(gl, scene, camera, [])
+      if (shadows) busy++ // one more frame: the restore above ran its shadow pass with the lamps' setup too
+    } finally { this.inPass = false }
+    if (byKey.size || starts < 8) { this.stats.passes++; this.stats.passMs += performance.now() - p0 }
+    for (const k of this.lamps.keys()) if (!this.lampShadow.has(k)) busy++
+    this.stats.lampPending = pending + busy
+    this.lampSig = pending + busy === 0 ? sig : ''
+  }
+
   /** restore units left out of the previous frame (call first thing every frame) */
   ungate() { for (const u of this.gated) u.visible = true; this.gated = [] }
 
@@ -321,10 +438,11 @@ export class Warmup {
       if (boot || skip(u) || this.compiling.has(u) || (mirrorOk ? allReady(u) : screenReady(u))) continue
       if (starts-- <= 0) break
       this.compiling.add(u)
-      // the screen variant, plus each target's (render target bound during the synchronous part: it's in the program key)
-      const jobs = [gl.compileAsync(u, camera, scene)], rt0 = gl.getRenderTarget(), n = mirrorOk ? nT : 0
-      if (mirrorOk) for (const t of this.targets) if (this.inTarget(u, t)) { const c = this.camFor(t, camera); other ||= c !== camera; gl.setRenderTarget(t.rt); jobs.push(gl.compileAsync(u, c, scene)) }
-      gl.setRenderTarget(rt0)
+      // the screen variant, plus each target's (render target bound during the synchronous part: it's in the program key),
+      // with the unit's own light context (a unit in a hidden group is drawn with that group's lamps on)
+      const anc = hiddenAncestors(u), n = mirrorOk ? nT : 0
+      other ||= anc.length > 0 // compiled with other lights: the screen pass below puts the frame's light setup back
+      const [jobs, layered] = withShown(anc, () => this.compileFor(u, mirrorOk)); other ||= layered
       Promise.all(jobs).catch(() => {}).finally(() => {
         if (gen !== this.generation) return
         this.compiling.delete(u); this.compiled.set(u, Math.max(this.compiled.get(u) ?? -1, n))
@@ -343,13 +461,16 @@ export class Warmup {
       this.inPass = true
       const p0 = performance.now()
       try {
-        for (const t of this.targets) {
-          const us = [...both, ...back].filter((u) => this.inTarget(u, t)), c = this.camFor(t, camera)
-          if (us.length) { uploadPass(gl, scene, c, us, t.rt); other ||= c !== camera }
-        }
+        // one set of passes per light context (units inside a hidden group: its lamps on), the plain context last
+        const groups = new Map<string, { scr: Unit[]; tgt: Unit[] }>(), g = (u: Unit) => { const k = ctxKey(hiddenAncestors(u)); let e = groups.get(k); if (!e) groups.set(k, e = { scr: [], tgt: [] }); return e }
+        for (const u of batch) g(u).scr.push(u)
+        for (const u of [...both, ...back]) g(u).tgt.push(u)
+        const plain = groups.get('') ?? { scr: [], tgt: [] }; groups.delete('')
+        for (const e of groups.values()) { other = true; this.passes(e.tgt, e.scr) }
         // the screen pass goes last: three keeps the light setup of the last render / compile for the next frame's shadow
         // pass (it runs before the lights are set up), so a layer-limited camera (fewer lights) must not be the last one
-        if (batch.length || other) uploadPass(gl, scene, camera, batch)
+        other = this.passes(plain.tgt, []) || other
+        if (plain.scr.length || other) uploadPass(gl, scene, camera, plain.scr)
       } finally { this.inPass = false }
       const ms = performance.now() - p0 // over budget → smaller batches next frame, well under → bigger
       if (!boot) this.cap = ms > this.budgetMs ? Math.max(2, this.cap >> 1) : ms < this.budgetMs / 2 && !slow ? Math.min(64, this.cap + 2) : this.cap
@@ -388,6 +509,11 @@ export class Warmup {
       } finally { this.inPass = false }
       this.reflected = true; this.stats.passes++; this.stats.passMs += performance.now() - p0
     }
+
+    // 3c. lamps-on variants (PM-0838): a lamp in a hidden group comes on when you arrive, and every lit unit drawn then
+    //     needs a program for the extra lights. Only once everything else is warm and the page is idle (never on the way
+    //     to the loading screen, while riding or in a jump), only lit units near the lamps, a few per frame.
+    if (this.stats.done && this.idle() && this.lamps.size) this.warmLamps(gen, nT)
 
     // 4. bookkeeping
     this.requests = this.requests.filter((r) => { if (!this.allWarm(r.root)) return true; r.resolve(); return false })
