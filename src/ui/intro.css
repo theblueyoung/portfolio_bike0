@@ -1,0 +1,30 @@
+.iv { position: fixed; inset: 0; z-index: 10; pointer-events: none; color: #fff; text-shadow: 0 1px 2px rgba(10, 14, 30, .6), 0 0 10px rgba(30, 34, 46, .55), 0 0 22px rgba(30, 34, 46, .35); /* soft grey halo that hugs the letters only (no panel across the screen) */ word-break: keep-all; }
+/* soft dark scrim behind the copy so white text holds up on bright sky / pavement */
+.iv-none::before { content: none; /* owner 12/18: no dark scrim behind the name / bio */ position: absolute; z-index: -1; inset: -36px -12vw; background: radial-gradient(closest-side, rgba(12, 16, 32, .42), rgba(12, 16, 32, 0)); pointer-events: none; }
+.iv-bio::before { inset: -28px -24px; }
+.iv-top { position: absolute; top: clamp(72px, 12vh, 140px); left: 0; right: 0; display: grid; justify-items: center; gap: 14px; padding: 0 20px; text-align: center; }
+.iv-name { margin: 0; font-size: clamp(26px, 3.4vw, 48px); font-weight: 300; letter-spacing: .08em; line-height: 1.1; white-space: nowrap; animation: iv-in 1.2s ease-out both; }
+.iv-role { margin: 0; font-size: clamp(10px, 1vw, 13px); font-weight: 300; letter-spacing: .5em; text-transform: uppercase; opacity: .85; animation: iv-in 1.2s .25s ease-out both; }
+html[lang='ko'] .iv-role { letter-spacing: .3em; }
+.iv-foot { position: absolute; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: clamp(20px, 4vh, 40px); display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 12px; letter-spacing: .12em; opacity: .75; }
+.iv-link { pointer-events: auto; background: none; border: 0; padding: 6px 0; color: inherit; font: inherit; letter-spacing: inherit; border-bottom: 1px solid rgba(255, 255, 255, .5); cursor: pointer; }
+.iv-link:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+.iv-welcome { position: absolute; inset: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: .15em .5em; margin: 0; padding: 0 20px; text-align: center; font-size: clamp(30px, 5.4vw, 76px); font-weight: 200; letter-spacing: .04em; }
+.iv-welcome span { animation: iv-word .6s calc(var(--i) * .4s) ease-out both; }
+.iv-bio { position: absolute; left: clamp(20px, 5vw, 80px); top: 50%; width: min(32ch, 34vw); margin: 0; transform: translateY(-50%); font-size: clamp(15px, 1.5vw, 20px); font-weight: 300; line-height: 1.7; animation: iv-bio 6s ease-in-out both; }
+html[lang='ko'] .iv-bio { width: min(24ch, 34vw); }
+
+@keyframes iv-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes iv-word { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+@keyframes iv-bio { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 720px) { .iv-bio { top: auto; bottom: 12vh; width: calc(100% - 40px); transform: none; } .iv-foot span { display: none; } .iv-foot { justify-content: center; } }
+.iv-reduced *, .iv-reduced { animation: none !important; }
+
+/* owner 12/18: the name waits in the centre, rises to the top as the rider appears, then cross-fades into the bio in the same place */
+.iv-top { transition: transform 1.7s cubic-bezier(.2, .7, .2, 1), opacity .9s ease; }
+.iv[data-phase='idle'] .iv-top { transform: translateY(calc(50vh - clamp(72px, 12vh, 140px) - 44px)); }
+.iv[data-phase='bio'] .iv-top { opacity: 0; }
+.iv-bio, html[lang='ko'] .iv-bio { left: 0; right: 0; top: clamp(72px, 12vh, 140px); bottom: auto; width: min(46ch, 84vw); margin: 0 auto; transform: none; text-align: center; animation: none; opacity: 0; transition: opacity 1s ease .35s; }
+html[lang='ko'] .iv-bio { width: min(34ch, 84vw); }
+.iv[data-phase='bio'] .iv-bio { opacity: 1; }

@@ -1,0 +1,33 @@
+{
+  "skip": "여정 건너뛰기",
+  "works": "대표 작업",
+  "close": "닫기",
+  "back": "전체 작업",
+  "language": "언어",
+  "scrollHint": "스크롤하여 계속 달리기",
+  "all": "전체",
+  "visit": "바로가기",
+  "chapter": "챕터",
+  "placeholderNote": "임시 콘텐츠입니다. 추후 교체됩니다.",
+  "menu": "메뉴",
+  "sections": "섹션",
+  "email": "이메일",
+  "transition": {
+    "from": "서울",
+    "to": "시드니",
+    "note": "8,300km · 또 하나의 지평선"
+  },
+  "menuTitle": "여정",
+  "chapters": "챕터",
+  "portfolio": "포트폴리오",
+  "of": "/",
+  "explore": "작업 보기",
+  "scrollCue": "스크롤",
+  "scrollCueLabel": "스크롤하여 달리기",
+  "hintKeys": "스크롤 · ↑ ↓ 키",
+  "steerCue": "마우스나 ← → 로 좌우 이동",
+  "steerCueTouch": "좌우로 밀어 이동",
+  "coverAlt": "{{title}} 대표 이미지",
+  "galleryAlt": "{{title}} 이미지 {{n}}/{{total}}",
+  "newTab": "(새 탭에서 열림)"
+}

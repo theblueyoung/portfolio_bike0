@@ -1,0 +1,30 @@
+node_modules/
+dist/
+.vite/
+.env*
+!.env.example
+.DS_Store
+Thumbs.db
+*.blend1
+*.blend2
+*.log
+.claude/settings.local.json
+# 임시/렌더 산출물
+/tmp/
+/renders/
+
+# 개인 얼굴 레퍼런스·미승인 캐릭터 모델은 커밋 금지 (CLAUDE.md 참고)
+/private/
+/reference/
+/references/
+*.heic
+*.heif
+public/models/_tmp*
+public/models/_private*
+assets/**/_private/
+
+/private-models/
+/public/private-faces/
+/public/models/private/
+/docs/art/
+/scripts/blender/private/

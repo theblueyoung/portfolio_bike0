@@ -1,0 +1,33 @@
+{
+  "skip": "Skip journey",
+  "works": "Selected Works",
+  "close": "Close",
+  "back": "All works",
+  "language": "Language",
+  "scrollHint": "Scroll to keep riding",
+  "all": "All",
+  "visit": "Visit",
+  "chapter": "Chapter",
+  "placeholderNote": "Placeholder content — to be replaced.",
+  "menu": "Menu",
+  "sections": "Sections",
+  "email": "Email",
+  "transition": {
+    "from": "Seoul",
+    "to": "Sydney",
+    "note": "8,300 km · one more horizon"
+  },
+  "menuTitle": "Journey",
+  "chapters": "Chapters",
+  "portfolio": "Portfolio",
+  "of": "/",
+  "explore": "Explore works",
+  "scrollCue": "SCROLL",
+  "scrollCueLabel": "Scroll to ride",
+  "hintKeys": "Scroll · ↑ ↓ keys",
+  "steerCue": "Mouse or ← → to steer",
+  "steerCueTouch": "Drag sideways to steer",
+  "coverAlt": "{{title}} — cover image",
+  "galleryAlt": "{{title}} — image {{n}} of {{total}}",
+  "newTab": "(opens in a new tab)"
+}

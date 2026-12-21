@@ -1,0 +1,9 @@
+{
+  "roots": { "title": "Roots", "place": "Imae-dong, Bundang", "line": "Apartments, school yards and tree-lined streets — where I learned to ride." },
+  "ambition": { "title": "Ambition", "place": "Gangnam", "line": "Glass towers and a faster rhythm. The city asks for more." },
+  "change": { "title": "Change", "place": "Han River", "line": "Open sky, open water. Crossing over to somewhere new." },
+  "perspective": { "title": "Perspective", "place": "Namsan", "line": "Climb higher, and the whole city reframes itself." },
+  "identity": { "title": "Identity", "place": "Gwanghwamun", "line": "Where my roots meet who I am becoming." },
+  "beyond": { "title": "Beyond Borders", "place": "Sydney", "line": "The road keeps going — across the ocean." },
+  "mywork": { "title": "Thank you", "place": "Bondi Beach", "line": "Thanks for riding with me." }
+}
