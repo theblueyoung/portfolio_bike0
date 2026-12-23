@@ -1,0 +1,171 @@
+diff --git a/src/scene/SydneyFilm.tsx b/src/scene/SydneyFilm.tsx
+index 1087f7b..9cc93a0 100644
+--- a/src/scene/SydneyFilm.tsx
++++ b/src/scene/SydneyFilm.tsx
+@@ -2929,7 +2929,7 @@ function buildStructures() {
+   }
+   // Opera House podium on Bennelong Point, turned with the Opera slot (FX52-SHELL-VIEW): same box, 3 m past the footprint's sides and
+   // 6 m past its ends in the slot frame
+-  stone.push({ m: at({ x: OPERA.x, y: 0, z: OPERA.z, yaw: OPERA.yaw }, 0, (OPERA.base - 3) / 2, 0, OPERA.width + 6, OPERA.base + 3, OPERA.length + 12), c: col('#cdb994') })
++  stone.push({ m: at({ x: OPERA.x, y: 0, z: OPERA.z, yaw: OPERA.yaw }, 0, (OPERA.base - 3) / 2, 0, OPERA.width + 6, OPERA.base + 3, OPERA.length + 12), c: col('#cfa08a') })
+   // PODIUM-STEPS: the long -X wall (slot frame) faces the approach down x = 0 (t21-24) and read as one bare box. Two fine sandstone
+   // water-stair runs now descend from the deck to a landing stage over the harbour (lz 7.2 .. 28.8, all over water: the outer landing
+   // edge stays ≥ 1.5 m off the seawall / railing, 6 m off the nearest bench, x ≥ -19.5 from the flight line), between stepped cheek
+@@ -3398,13 +3398,13 @@ function OperaGlb({ path, scale = 1 }: { path: string; scale?: number }) {
+  */
+ const OPERA_SHELLS = (() => {
+   // hall x, z, scale; shell rows: [foot z, facing, width, apex height, forward lean, ridge run back, ridge foot height]
+-  const ROWS: [number, number, number, number, number, number, number][] = [[-12, -1, 13, 17, 7, 5, 10], [-2, 1, 15, 24, 9, 5, 10], [9, 1, 12, 17, 8, 8, 4], [18, 1, 9, 11, 6, 7, 2]]
+-  const HALLS: [number, number, number, number][] = [[8.5, 0, 1, 4], [-8.5, -1, .85, 4], [13.5, -21, .36, 2]] // concert hall, theatre, restaurant (rows used)
++  const ROWS: [number, number, number, number, number, number, number][] = [[-12, -1, 11, 19, 9, 7, 8], [-7, 1, 13, 29, 12, 8, 10], [0, 1, 12, 23, 12, 8, 6], [7, 1, 11, 17, 11, 8, 3]]
++  const HALLS: [number, number, number, number, number][] = [[9, 0, 1, 4, .1], [-9, -2, .84, 4, -.1], [13.5, -24, .36, 2, 0]] // concert hall, theatre, restaurant (rows used)
+   const sp: number[] = [], sn: number[] = [], su: number[] = [], gp: number[] = [], gu: number[] = [], rp: number[] = []
+   const NU = 36, NV = 18, V3 = THREE.Vector3
+-  for (const [hx, hz, k, rows] of HALLS) for (const [zf, dir, w, h, lean, back, hb] of ROWS.slice(0, rows)) {
++  for (const [hx, hz, k, rows, yaw] of HALLS) for (const [zf, dir, w, h, lean, back, hb] of ROWS.slice(0, rows)) {
+     // canonical frame: mouth toward +z, foot at z 0. Sphere through apex A, ridge foot B (both on x = 0) and side foot F, centre off-axis by cx (the crease)
+-    const A = new V3(0, h, lean), B = new V3(0, hb, -back), F = new V3(w / 2, 0, 0), cx = -w * .4
++    const A = new V3(0, h, lean), B = new V3(0, hb, -back), F = new V3(w / 2, 0, 0), cx = -w * .95
+     const e1 = B.clone().sub(A), e2 = F.clone().sub(A), r1 = (B.lengthSq() - A.lengthSq()) / 2, r2 = (F.lengthSq() - A.lengthSq()) / 2 - e2.x * cx
+     const det = e1.y * e2.z - e1.z * e2.y, C = new V3(cx, (r1 * e2.z - e1.z * r2) / det, (e1.y * r2 - r1 * e2.y) / det), R = C.distanceTo(A)
+     const a0 = Math.atan2(B.z - C.z, B.y - C.y), a1 = Math.atan2(A.z - C.z, A.y - C.y), r0 = Math.hypot(A.y - C.y, A.z - C.z)
+@@ -3415,21 +3415,23 @@ const OPERA_SHELLS = (() => {
+       q.setFromUnitVectors(d, dF)
+       grid.push(Array.from({ length: NV + 1 }, (_, j) => d.clone().applyQuaternion(I.identity().slerp(q, j / NV))))
+     }
++    const cy_ = Math.cos(yaw), sy_ = Math.sin(yaw)
++    const at = (lx: number, y: number, lz: number) => { const q = Math.max(0, 1 - Math.abs(lx) / (w * k * .5)); return [hx + lx * cy_ + lz * sy_, y * (1 + .13 * q), hz - lx * sy_ + lz * cy_] } // hall splay + pointed apex
+     const put = (d: THREE.Vector3, m: number, u: number, v: number) => {
+-      sp.push(hx + m * (C.x + d.x * R) * k, (C.y + d.y * R) * k, hz + (zf + dir * (C.z + d.z * R)) * k); sn.push(m * d.x, d.y, dir * d.z); su.push(u, v)
++      sp.push(...at(m * (C.x + d.x * R) * k, (C.y + d.y * R) * k, (zf + dir * (C.z + d.z * R)) * k)); sn.push(m * d.x * cy_ + dir * d.z * sy_, d.y, -m * d.x * sy_ + dir * d.z * cy_); su.push(u, v)
+     }
+     // OPERA-REAL (owner 12/18): every face is wound outward (the mirrored half used to be inside-out, so it lit like the underside and
+     // the soffit could not be told from the tiles); the mouth and rear edges get a 0.55 m concrete rim so the shells have thickness
+     for (const m of [1, -1]) for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++)
+       for (const [a, b] of (m * dir > 0 ? [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] : [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]])) put(grid[i + a][j + b], m, (i + a) / NU, (j + b) / NV)
+-    const rim = (d: THREE.Vector3, m: number, s: number) => rp.push(hx + m * (C.x + d.x * R * s) * k, (C.y + d.y * R * s) * k, hz + (zf + dir * (C.z + d.z * R * s)) * k)
+-    const RS = 1 - .55 / R
++    const rim = (d: THREE.Vector3, m: number, s: number) => rp.push(...at(m * (C.x + d.x * R * s) * k, (C.y + d.y * R * s) * k, (zf + dir * (C.z + d.z * R * s)) * k))
++    const RS = 1 - 1.1 / R
+     for (const m of [1, -1]) for (const i of [0, NU]) for (let j = 0; j < NV; j++) {
+       const a = grid[i][j], b = grid[i][j + 1]
+       rim(a, m, 1); rim(b, m, 1); rim(b, m, RS); rim(a, m, 1); rim(b, m, RS); rim(a, m, RS)
+     }
+     // glass: spans the two mouth edges (ridge end of the fan), set back under the shell lip
+-    const gl = (j: number, m: number) => { const d = grid[NU][j]; gp.push(hx + m * (C.x + d.x * R) * k * .96, (C.y + d.y * R) * k * .97, hz + (zf + dir * (C.z + d.z * R - .9)) * k) }
++    const gl = (j: number, m: number) => { const d = grid[NU][j]; gp.push(...at(m * (C.x + d.x * R) * k * .96, (C.y + d.y * R) * k * .97, (zf + dir * (C.z + d.z * R - .9)) * k)) }
+     for (let j = 0; j < NV; j++) { gl(j, 1); gl(j, -1); gl(j + 1, -1); gl(j, 1); gl(j + 1, -1); gl(j + 1, 1); gu.push(0, j / NV, 1, j / NV, 1, (j + 1) / NV, 0, j / NV, 1, (j + 1) / NV, 0, (j + 1) / NV) }
+   }
+   const shell = new THREE.BufferGeometry()
+@@ -3440,45 +3442,62 @@ const OPERA_SHELLS = (() => {
+   rim.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rim.computeVertexNormals()
+   // tile lids as built: precast ribs fanning foot -> ridge (u), each a chevron field of glossy white tiles edged with matte cream ones,
+   // separated by a dark recessed joint; the same drawing in grey drives the bump so every rib reads as a raised lid
+-  const RIBS = 18, W = 1152, H = 512, RW = W / RIBS
++  // OPERA-REAL2: at viewing distance the real roof reads as one smooth cream skin - faint rib seams and a fine chevron tile grain
++  const RIBS = 14, W = 1120, H = 512, RW = W / RIBS
+   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')!] as const }
+   const [cv, g] = mk(), [bv, bg] = mk()
+-  g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, W, H)
++  g.fillStyle = '#f7f1e2'; g.fillRect(0, 0, W, H)
+   bg.fillStyle = '#fff'; bg.fillRect(0, 0, W, H)
+   for (let r = 0; r < RIBS; r++) {
+     const x0 = r * RW
+-    const sh = g.createLinearGradient(x0, 0, x0 + RW, 0) // each lid is slightly convex: lit centre, shaded shoulders
+-    sh.addColorStop(0, 'rgba(96,90,74,.2)'); sh.addColorStop(.22, 'rgba(96,90,74,0)'); sh.addColorStop(.78, 'rgba(96,90,74,0)'); sh.addColorStop(1, 'rgba(96,90,74,.24)')
+-    g.fillStyle = sh; g.fillRect(x0, 0, RW, H)
+-    g.fillStyle = 'rgba(226,214,184,.75)'; g.fillRect(x0 + 2, 0, 7, H); g.fillRect(x0 + RW - 9, 0, 7, H) // matte cream edge tiles
+-    g.strokeStyle = 'rgba(128,120,100,.3)'; g.lineWidth = 1
+-    for (let y = -RW; y < H + RW; y += 9) { g.beginPath(); g.moveTo(x0 + 9, y); g.lineTo(x0 + RW / 2, y + RW * .32); g.lineTo(x0 + RW - 9, y); g.stroke() } // chevron courses
+-    for (let x = x0 + 9; x < x0 + RW - 9; x += 9) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.strokeStyle = 'rgba(128,120,100,.12)'; g.stroke() }
+-    g.fillStyle = '#7f7868'; g.fillRect(x0 - 1, 0, 3, H) // recessed joint between ribs
+-    const bh = bg.createLinearGradient(x0, 0, x0 + RW, 0)
+-    bh.addColorStop(0, '#000'); bh.addColorStop(.12, '#bbb'); bh.addColorStop(.5, '#fff'); bh.addColorStop(.88, '#bbb'); bh.addColorStop(1, '#000')
+-    bg.fillStyle = bh; bg.fillRect(x0, 0, RW, H)
+-  }
+-  for (let y = 0; y < H; y += H / 6) { g.fillStyle = 'rgba(120,112,94,.3)'; g.fillRect(0, y, W, 2); bg.fillStyle = 'rgba(0,0,0,.5)'; bg.fillRect(0, y, W, 2) } // lid segment joints
++    g.fillStyle = 'rgba(255,253,246,.7)'; g.fillRect(x0 + RW * .2, 0, RW * .6, H) // glossy field vs matte edge tiles
++    g.strokeStyle = 'rgba(150,132,96,.16)'; g.lineWidth = 1
++    for (let y = -RW; y < H + RW; y += 7) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + RW / 2, y + RW * .4); g.lineTo(x0 + RW, y); g.stroke() }
++    g.fillStyle = 'rgba(150,134,100,.34)'; g.fillRect(x0, 0, 2, H)
++    bg.fillStyle = '#c8c8c8'; bg.fillRect(x0, 0, 3, H)
++  }
+   const map = new THREE.CanvasTexture(cv), bump = new THREE.CanvasTexture(bv)
+   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = bump.anisotropy = 16
+   const [gv, gg] = mk()
+-  gg.fillStyle = '#3b3026'; gg.fillRect(0, 0, W, H)
++  gg.fillStyle = '#6b5236'; gg.fillRect(0, 0, W, H)
+   const sky = gg.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, 'rgba(150,170,190,.0)'); sky.addColorStop(1, 'rgba(150,170,190,.4)')
+   gg.fillStyle = sky; gg.fillRect(0, 0, W, H)
+-  gg.fillStyle = '#8a6f4a'
++  gg.fillStyle = '#d0ad78'
+   for (let x = 0; x < W; x += W / 22) gg.fillRect(x, 0, 5, H) // bronze mullions
+   for (let y = 0; y < H; y += H / 7) gg.fillRect(0, y, W, 4)
+   const gmap = new THREE.CanvasTexture(gv); gmap.colorSpace = THREE.SRGBColorSpace; gmap.anisotropy = 8
+-  const shellMat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.5, color: '#f4f1e8', roughness: .3, side: THREE.DoubleSide, emissive: '#efece3', emissiveMap: map, emissiveIntensity: .12 })
++  const shellMat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: .6, color: '#fbf5e6', roughness: .26, side: THREE.DoubleSide, emissive: '#fff3da', emissiveMap: map, emissiveIntensity: .24 })
+   shellMat.onBeforeCompile = (sh) => { // underside = ribbed raw concrete, not tiles
+     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= vec3(.66, .61, .52);')
+   }
+   shellMat.customProgramCacheKey = () => 'opera-shell-real'
++  const posts: THREE.BufferGeometry[] = [], heads: THREE.BufferGeometry[] = []
++  const box = (list: THREE.BufferGeometry[], sx: number, sy: number, sz: number, x: number, y: number, z: number, ry = 0) => list.push(new THREE.BoxGeometry(sx, sy, sz).rotateY(ry).translate(x, y, z))
++  for (const [hx, hz, k, yaw] of [[9, 0, 1, .1], [-9, -2, .84, -.1]]) for (const [y0, h, inset] of [[1.28, .72, -.4], [2.88, .72, -.9]]) for (let i = 1; i < 24; i++) {
++    const a = -Math.PI / 2 + Math.PI * i / 24, lx = Math.sin(a) * (6.6 + inset) * k * 1.01, lz = 8 * k + Math.cos(a) * (9.5 + inset) * k * 1.01
++    box(posts, .14, h, .14, hx + lx * Math.cos(yaw) + lz * Math.sin(yaw), y0 + h / 2, hz - lx * Math.sin(yaw) + lz * Math.cos(yaw), a + yaw)
++  }
++  for (const [hx, hz, k, yaw] of [[9, 0, 1, .1], [-9, -2, .84, -.1]]) for (const [y0, h, inset] of [[1.28, .72, -.4], [2.88, .72, -.9]]) {
++    const put = (lx: number, lz: number, ry: number) => box(posts, .14, h, .14, hx + lx * Math.cos(yaw) + lz * Math.sin(yaw), y0 + h / 2, hz - lx * Math.sin(yaw) + lz * Math.cos(yaw), ry + yaw)
++    for (let z = -17; z <= 7; z += 1.5) for (const side of [-1, 1]) put(side * (6.6 + inset) * k * 1.01, z * k, 0)
++    for (let i = 1; i < 16; i++) { const a = -Math.PI / 2 + Math.PI * i / 16; put(-Math.sin(a) * (6.6 + inset) * k * 1.01, -18 * k - Math.cos(a) * (5 + inset) * k * 1.01, a) }
++  }
++  // promenade lamps along the deck edge (group scale 1.2: deck half size 21 x 35; the -x water-stair stretch stays clear)
++  const lamp = (x: number, z: number) => { box(posts, .14, 2, .14, x / 1.2, 1, z / 1.2); box(heads, .4, .3, .4, x / 1.2, 2.15, z / 1.2) }
++  for (let z = -33; z <= 33; z += 6) { lamp(20, z); if (z < 5 || z > 30) lamp(-20, z) }
++  for (let x = -14; x <= 14; x += 7) lamp(x, -34)
++  for (let i = 1; i < 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; lamp(Math.sin(a) * 20, 35 + Math.cos(a) * 7) }
++  shell.translate(0, 3.5, 0); rim.translate(0, 3.5, 0); glass.translate(0, 3.5, 0)
+   return {
++    posts: mergeGeometries(posts), heads: mergeGeometries(heads),
++    postMat: new THREE.MeshStandardMaterial({ color: '#4a3c2e', roughness: .5, metalness: .4 }),
++    headMat: new THREE.MeshStandardMaterial({ color: '#fff0cf', emissive: '#ffdca0', emissiveIntensity: 1.1 }),
+     shell, glass, rim, shellMat,
+-    rimMat: new THREE.MeshStandardMaterial({ color: '#d8d0bc', roughness: .8, side: THREE.DoubleSide }),
+-    glassMat: new THREE.MeshStandardMaterial({ map: gmap, color: '#ffffff', roughness: .15, metalness: .6, side: THREE.DoubleSide }),
++    rimMat: new THREE.MeshStandardMaterial({ color: '#efe2c4', emissive: '#8f7f60', emissiveIntensity: .5, roughness: .8, side: THREE.DoubleSide }),
++    halfDrum: new THREE.CylinderGeometry(1, 1, 1, 40, 1, false, -Math.PI / 2, Math.PI), // half toward +Z (harbour tip)
++    tierMat: new THREE.MeshStandardMaterial({ color: '#d9ab86', emissive: '#5a3f2e', emissiveIntensity: .45, roughness: .75 }),
++    bandMat: new THREE.MeshStandardMaterial({ color: '#2a2018', emissive: '#c98f4e', emissiveIntensity: .3, roughness: .25, metalness: .3 }),
++    glassMat: new THREE.MeshStandardMaterial({ map: gmap, color: '#ffffff', roughness: .12, metalness: .25, emissive: '#c99a5c', emissiveMap: gmap, emissiveIntensity: .55, side: THREE.DoubleSide }),
+   }
+ })()
+ function OperaShells() {
+@@ -3486,6 +3505,19 @@ function OperaShells() {
+     <mesh geometry={OPERA_SHELLS.shell} material={OPERA_SHELLS.shellMat} castShadow receiveShadow />
+     <mesh geometry={OPERA_SHELLS.rim} material={OPERA_SHELLS.rimMat} castShadow />
+     <mesh geometry={OPERA_SHELLS.glass} material={OPERA_SHELLS.glassMat} />
++    <mesh geometry={OPERA_SHELLS.posts} material={OPERA_SHELLS.postMat} />
++    <group position={[13.5, 0, -24]}>{([[0, 2, 0, false], [2, 1, -.3, true], [3, .7, .1, false]] as const).map(([y, h, inset, glass]) =>
++      <mesh key={y} geometry={G.box} material={glass ? OPERA_SHELLS.bandMat : OPERA_SHELLS.tierMat} position={[0, y + h / 2, -.5]} scale={[5.6 + inset * 2, h, 9 + inset * 2]} castShadow receiveShadow />)}</group>
++    <mesh geometry={OPERA_SHELLS.heads} material={OPERA_SHELLS.headMat} />
++    {/* curved foyer terraces under the harbour-facing glass: stone, window band, stone, window band, stone */}
++    {([[9, 0, 1, .1], [-9, -2, .84, -.1]] as const).map(([hx, hz, k, yaw]) => <group key={hx} position={[hx, 0, hz]} rotation={[0, yaw, 0]}>
++      {([[0, 1.6, 0, false], [1.6, .9, -.4, true], [2.5, 1.1, 0, false], [3.6, .9, -.9, true], [4.5, .7, -.4, false]] as const).map(([y, h, inset, glass]) =>
++        <mesh key={y} geometry={OPERA_SHELLS.halfDrum} material={glass ? OPERA_SHELLS.bandMat : OPERA_SHELLS.tierMat} position={[0, y * .8 + h * .4, 8 * k]} scale={[(6.6 + inset) * k, h * .8, (9.5 + inset) * k]} castShadow receiveShadow />)}
++      {([[0, 1.6, 0, false], [1.6, .9, -.4, true], [2.5, 1.1, 0, false], [3.6, .9, -.9, true], [4.5, .7, -.4, false]] as const).map(([y, h, inset, glass]) => <group key={y}>
++        <mesh geometry={G.box} material={glass ? OPERA_SHELLS.bandMat : OPERA_SHELLS.tierMat} position={[0, y * .8 + h * .4, -5 * k]} scale={[(6.6 + inset) * 2 * k, h * .8, 26 * k]} castShadow receiveShadow />
++        <mesh geometry={OPERA_SHELLS.halfDrum} material={glass ? OPERA_SHELLS.bandMat : OPERA_SHELLS.tierMat} position={[0, y * .8 + h * .4, -18 * k]} rotation={[0, Math.PI, 0]} scale={[(6.6 + inset) * k, h * .8, (5 + inset) * k]} castShadow receiveShadow />
++      </group>)}
++    </group>)}
+   </group>
+ }
+ function OperaHouse() {
+@@ -3508,6 +3540,8 @@ function OperaHouse() {
+   return (
+     <group ref={ref} position={[OPERA.x, OPERA.base, OPERA.z]} rotation={[0, OPERA.yaw, 0]}>
+       {fb}
++      {/* rounded promenade nose at the harbour tip of the podium */}
++      <mesh geometry={OPERA_SHELLS.halfDrum} material={OPERA_SHELLS.tierMat} position={[0, -3.51, OPERA.length / 2 + 6]} scale={[OPERA.width / 2 + 3, 7, 8]} receiveShadow />
+     </group>
+   )
+ }
