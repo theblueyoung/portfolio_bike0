@@ -1,0 +1,877 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 8c5299f..4ee4185 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -13,6 +13,9 @@ import LangToggle from './ui/LangToggle'
+ import Works from './ui/Works'
+ import Sections, { isOverlayHash } from './ui/Sections'
+ import Loading from './ui/Loading'
++import ScrollCursor from './ui/ScrollCursor'
++import ContactView from './ui/ContactView'
++import './ui/ux.css'
+ import Chrome from './ui/Chrome'
+ import ErrorBoundary from './ui/ErrorBoundary'
+ 
+@@ -25,11 +28,12 @@ export default function App() {
+   const gallery = useStory((s) => s.phase === 'gallery') // legacy scripted stop (no longer on the route)
+   const menuGallery = useStory((s) => s.gallery) // gallery opened from the menu (the film pauses meanwhile)
+   const flightWorks = useStory((s) => s.works) // PM-FLIGHT: film held in the clouds with the works carousel (separate from the menu gallery)
++  const flightContact = useStory((s) => s.contact) // film held under the Harbour Bridge
+   const leftCue = useStory((s) => s.cue === 'left') // PM-FLIGHT: post-bridge hold waiting for the left gesture
+   const worksOpen = isOverlayHash(useHash())
+   const showFlightWorks = flightWorks && !menuGallery && !menuOpen && !worksOpen
+   // active on the intro too: the first scroll down starts the ride. The in-flight carousel owns its input (useInput reads the left gesture).
+-  useInput(ready && !worksOpen && !menuOpen && !menuGallery && !flightWorks)
++  useInput(ready && !worksOpen && !menuOpen && !menuGallery && !flightWorks && !flightContact)
+   return (
+     <ErrorBoundary>
+       <div className="stage"><Suspense fallback={null}><Scene /></Suspense></div>
+@@ -39,6 +43,8 @@ export default function App() {
+       {menuGallery && !gallery && <GateGallery onFinish={closeGallery} onClose={closeGallery} />}
+       {showFlightWorks && !gallery && <GateGallery onFinish={noop} onContinue={continueFlight} />}
+       {leftCue && !menuOpen && !menuGallery && <FlightCue />}
++      {flightContact && !menuOpen && !menuGallery && !worksOpen && <ContactView />}
++      {ready && <ScrollCursor />}
+       <LangToggle />
+       {ready && <Chrome />}
+       <Works />
+diff --git a/src/locales/en/ui.json b/src/locales/en/ui.json
+index 99f60d4..a2928c6 100644
+--- a/src/locales/en/ui.json
++++ b/src/locales/en/ui.json
+@@ -29,5 +29,22 @@
+   "steerCueTouch": "Drag sideways to steer",
+   "coverAlt": "{{title}} — cover image",
+   "galleryAlt": "{{title}} — image {{n}} of {{total}}",
+-  "newTab": "(opens in a new tab)"
++  "newTab": "(opens in a new tab)",
++  "nav": {
++    "home": "Home",
++    "about": "About",
++    "projects": "Projects",
++    "contact": "Contact",
++    "back": "Back"
++  },
++  "contactView": {
++    "title": "GET IN TOUCH",
++    "mail": "Contact me",
++    "social": "Find me online",
++    "credits": "Credits",
++    "mailSoon": "Email: coming soon",
++    "socialSoon": "Social links: coming soon",
++    "creditsText": "Design and build: Yooyoung Jeon · React and three.js · Inter and Pretendard",
++    "go": "Scroll down to ride on"
++  }
+ }
+diff --git a/src/locales/ko/ui.json b/src/locales/ko/ui.json
+index 21a5880..c66aa29 100644
+--- a/src/locales/ko/ui.json
++++ b/src/locales/ko/ui.json
+@@ -29,5 +29,22 @@
+   "steerCueTouch": "좌우로 밀어 이동",
+   "coverAlt": "{{title}} 대표 이미지",
+   "galleryAlt": "{{title}} 이미지 {{n}}/{{total}}",
+-  "newTab": "(새 탭에서 열림)"
++  "newTab": "(새 탭에서 열림)",
++  "nav": {
++    "home": "홈",
++    "about": "소개",
++    "projects": "프로젝트",
++    "contact": "연락하기",
++    "back": "뒤로"
++  },
++  "contactView": {
++    "title": "GET IN TOUCH",
++    "mail": "연락하기",
++    "social": "온라인에서 만나기",
++    "credits": "크레딧",
++    "mailSoon": "이메일: 준비 중",
++    "socialSoon": "소셜 링크: 준비 중",
++    "creditsText": "디자인·제작: 전유영 · React, three.js · Inter, Pretendard",
++    "go": "아래로 스크롤하면 다시 달려요"
++  }
+ }
+diff --git a/src/scene/Rig.tsx b/src/scene/Rig.tsx
+index 0d10c72..1123398 100644
+--- a/src/scene/Rig.tsx
++++ b/src/scene/Rig.tsx
+@@ -12,9 +12,12 @@ import { speedMul, pointAt, tangentAt, rightOf, UP, SPEED_SCALE, T_END, tAtZ, zM
+ import { story, STORY, stepStory, camMode, walkElapsed, storyFree, WALK_LOCK_S, gateLight } from '../store/story'
+ import { film, filmCamera, filmVeil, heroAt, FILM_CUT, FILM_SEEK } from './RouteFilm'
+ import { skyUniforms } from './Sky'
++import { pointer } from '../store/pointer'
+ import { facadeUniforms, groundMaterial, SUN_DIR } from './materials'
+ import { INTRO } from '../config/intro'
+ 
++const about = { w: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Vector3(), tg: new THREE.Vector3(), rt: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() }
++
+ /** Intro blend (1 = opening shot, 0 = ride camera), tweened by GSAP on Start. */
+ export const intro = { mix: 1 }
+ /** rear-follow camera pulled in so the rider reads ~20 % bigger (PM P1133) */
+@@ -333,6 +336,19 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
+       sun.current.position.copy(c).addScaledVector(SUN_DIR, 90)
+       sun.current.target.position.copy(c); sun.current.target.updateMatrixWorld()
+     }
++    // owner: About is a scene of its own - round to the rider's front quarter, following the mouse a little
++    {
++      about.w += ((location.hash === '#about' && !film.active ? 1 : 0) - about.w) * (reduced ? 1 : damp(2.2, dt))
++      if (about.w > 1e-3) {
++        const t = journey.current, tg = tangentAt(t, about.tg), rt = rightOf(tg, about.rt), c = pointAt(t, about.c).addScaledVector(rt, steer.lat)
++        const narrow = innerWidth < innerHeight
++        about.pos.copy(c).addScaledVector(tg, narrow ? 5.2 : 3.6).addScaledVector(rt, 1.5 + pointer.x * 0.35); about.pos.y += 1.55 + pointer.y * 0.2
++        about.look.copy(c).addScaledVector(rt, narrow ? 0 : 1.25); about.look.y += narrow ? 0.5 : 1.0
++        about.m.lookAt(about.pos, about.look, UP); about.q.setFromRotationMatrix(about.m)
++        const w = THREE.MathUtils.smoothstep(about.w, 0, 1)
++        camera.position.lerp(about.pos, w); camera.quaternion.slerp(about.q, w)
++      }
++    }
+     // debug-only free camera for art-direction screenshots: window.__shot = { pos, look, fov }
+     const shot = (window as unknown as { __shot?: { pos: number[]; look: number[]; fov?: number } }).__shot
+     if (shot && location.search.includes('debug')) { camera.position.set(shot.pos[0], shot.pos[1], shot.pos[2]); camera.lookAt(shot.look[0], shot.look[1], shot.look[2]); if (shot.fov) { pc.fov = shot.fov; pc.updateProjectionMatrix() } }
+diff --git a/src/scene/RouteFilm.ts b/src/scene/RouteFilm.ts
+index ee1706a..7bec535 100644
+--- a/src/scene/RouteFilm.ts
++++ b/src/scene/RouteFilm.ts
+@@ -95,7 +95,7 @@ export function filmLocal(time: number, out: THREE.Vector3) { return out.set(axi
+ export function heroAt(time: number, out: THREE.Vector3): THREE.Vector3 { return filmLocal(time, out).add(FILM_ORIGIN) }
+ 
+ /** third-person weight: hard 0 → 1 at the cloud cut, eases back to 0 (first person) entering Glebe */
+-export const filmThirdW = (time: number) => (time < FILM_CUT[0] ? 0 : 1 - THREE.MathUtils.smoothstep(time, FILM_FP_BACK[0], FILM_FP_BACK[1]))
++export const filmThirdW = (_time: number) => 0 // owner: first person all the way - no rider after the clouds (was third person between FILM_CUT[0] and FILM_FP_BACK)
+ 
+ const sm = THREE.MathUtils.smoothstep
+ /** white cloud veil 0..1 (Hud overlay): world→film swap at 0 s, and both camera cuts inside the cloud layer */
+diff --git a/src/scene/rider/Glb.tsx b/src/scene/rider/Glb.tsx
+index 7284bd4..a9bd363 100644
+--- a/src/scene/rider/Glb.tsx
++++ b/src/scene/rider/Glb.tsx
+@@ -8,6 +8,7 @@ import { crankAngle, restBlend, wheelAngle } from './motion'
+ 
+ import { MODELS } from '../../config/models'
+ import { film } from '../RouteFilm'
++import { pointer, lookActive } from '../../store/pointer'
+ 
+ // ======================================================================================================================
+ // Hero flight pose (RouteFilm). One original prone "flying hero" pose shared by the GLB rig and the placeholder:
+@@ -316,6 +317,36 @@ function seatNeck(obj: THREE.Object3D): (() => void) | undefined {
+   return () => { if (!bone.position.equals(last)) last.copy(bone.position.add(off)) }
+ }
+ 
++/** owner: before the ride (and on About) the character turns head and shoulders toward the mouse */
++function useLookAtPointer(obj: THREE.Object3D) {
++  const bones = useMemo(() => ([['spine_03', 0.25], ['neck_01', 0.3], ['head', 0.55]] as const).flatMap(([n, k]) => {
++    let b: THREE.Object3D | undefined
++    obj.traverse((o) => { if (!b && (o as THREE.Bone).isBone && boneName(o) === n) b = o })
++    return b ? [{ b, k, base: new THREE.Quaternion(), out: new THREE.Quaternion(NaN, 0, 0, 0) }] : []
++  }), [obj])
++  const s = useRef({ yaw: 0, pitch: 0 })
++  const q = useMemo(() => ({ d: new THREE.Quaternion(), p: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Vector3(), c: new THREE.Vector3() }), [])
++  useFrame(({ camera }, dt) => {
++    const on = lookActive(), k = 1 - Math.exp(-5 * Math.min(dt, 0.1))
++    obj.getWorldQuaternion(q.r)
++    const facing = q.f.set(0, 0, -1).applyQuaternion(q.r).dot(camera.getWorldDirection(q.c)) < 0 ? -1 : 1 // camera in front: left and right swap
++    s.current.yaw += ((on ? -pointer.x * 1.25 * facing : 0) - s.current.yaw) * k
++    s.current.pitch += ((on ? pointer.y * 0.45 * facing : 0) - s.current.pitch) * k
++    if (!on && Math.abs(s.current.yaw) < 1e-3 && Math.abs(s.current.pitch) < 1e-3) return
++    camera.getWorldQuaternion(q.r)
++    for (const h of bones) {
++      if (h.b.quaternion.equals(h.out)) h.b.quaternion.copy(h.base); else h.base.copy(h.b.quaternion) // nothing rewrote the bone: don't stack
++      q.d.setFromAxisAngle(UP_Y, s.current.yaw * h.k)
++      q.p.setFromAxisAngle(RIGHT_X.set(1, 0, 0).applyQuaternion(q.r), s.current.pitch * h.k)
++      q.d.multiply(q.p) // world-space turn
++      h.b.parent!.getWorldQuaternion(q.p)
++      h.b.quaternion.premultiply(q.p).premultiply(q.d).premultiply(q.p.invert())
++      h.out.copy(h.b.quaternion)
++    }
++  })
++}
++const UP_Y = new THREE.Vector3(0, 1, 0), RIGHT_X = new THREE.Vector3()
++
+ export function GlbCharacter({ path }: { path: string }) {
+   const { scene, animations } = useGLTF(url(path))
+   // SkeletonUtils.clone rebinds SkinnedMesh to the cloned bones (plain scene.clone keeps pointing at the original skeleton)
+@@ -376,6 +407,7 @@ export function GlbCharacter({ path }: { path: string }) {
+   })
+   const neckSeat = useMemo(() => seatNeck(obj), [obj])
+   useFrame(() => neckSeat?.()) // registered last: runs after the mixer / hero rig above
++  useLookAtPointer(obj)
+   return <primitive object={obj} />
+ }
+ 
+diff --git a/src/scene/rider/Rider.tsx b/src/scene/rider/Rider.tsx
+index 1646d28..d78ae24 100644
+--- a/src/scene/rider/Rider.tsx
++++ b/src/scene/rider/Rider.tsx
+@@ -50,7 +50,7 @@ export default function Rider() {
+       r.rotation.set(pitch, yaw, bank)
+       r.visible = true // story.fp is irrelevant here; the film camera decides
+       bike.current.visible = false
+-      char.current.visible = film.time >= 0 && film.time < HERO_HIDE_AT
++      char.current.visible = false // owner: the film is first person
+       return
+     }
+     pointAt(journey.current, v.current.p); tangentAt(journey.current, v.current.t)
+diff --git a/src/store/pointer.ts b/src/store/pointer.ts
+new file mode 100644
+index 0000000..dd8a05d
+--- /dev/null
++++ b/src/store/pointer.ts
+@@ -0,0 +1,12 @@
++import { journey, useUi } from './journey'
++
++/** Mouse position in -1..1 (x right, y up); hot per-frame state, read by the 3D scene. */
++export const pointer = { x: 0, y: 0 }
++if (typeof window !== 'undefined') window.addEventListener('pointermove', (e) => {
++  if (e.pointerType !== 'mouse') return
++  pointer.x = (e.clientX / innerWidth) * 2 - 1
++  pointer.y = 1 - (e.clientY / innerHeight) * 2
++}, { passive: true })
++
++/** the character looks toward the mouse before the ride and on the About scene */
++export const lookActive = () => !useUi.getState().reduced && (location.hash === '#about' || !useUi.getState().scrolled) && Math.abs(journey.velocity) < 0.004
+diff --git a/src/store/story.ts b/src/store/story.ts
+index f6e4b46..4e31993 100644
+--- a/src/store/story.ts
++++ b/src/store/story.ts
+@@ -27,8 +27,8 @@ export const story = { phase: 'ride' as Phase, pt: 0, from: 0, v0: 0, dur: 0, u:
+  * works: in-flight works carousel (film held at FLIGHT.works, first person, before the cloud whiteout) — separate from the menu `gallery`.
+  * cue: legacy field, always null — the left turn after the bridge is automatic (no hold, no gesture cue).
+  */
+-export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gallery: boolean; works: boolean; cue: 'left' | null }>(() => ({
+-  phase: 'ride', walk: false, room: false, gallery: false, works: false, cue: null,
++export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gallery: boolean; works: boolean; contact: boolean; cue: 'left' | null }>(() => ({
++  phase: 'ride', walk: false, room: false, gallery: false, works: false, contact: false, cue: null,
+ }))
+ 
+ /**
+@@ -40,27 +40,27 @@ export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gal
+  *          turn (t36–40); with the `fast` taper the rate is back to exactly 1× at t37 → original home timing
+  *  left: legacy (-1 = no hold): the manual left hold is gone, the turn is part of the route
+  */
+-export const FLIGHT = { works: 1.6, left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
++export const FLIGHT = { works: 1.6, contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
+ /** hot film pacing state: rate = current film speed multiplier; hold = film time being waited at (-1 none); done flags = holds already passed
+  *  (leftDone is legacy and always true) */
+-export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, leftDone: true, heldAt: 0 }
++export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, contactDone: false, leftDone: true, heldAt: 0 }
+ 
+ /** the cue is always null now; a stale value from an older build / hot reload is cleared */
+-const setUi = (works: boolean) => {
++const setUi = (works: boolean, contact = false) => {
+   const s = useStory.getState()
+-  if (s.works !== works || s.cue !== null) useStory.setState({ works, cue: null })
++  if (s.works !== works || s.contact !== contact || s.cue !== null) useStory.setState({ works, contact, cue: null })
+ }
+ /** true while the works hold waits for the user (and the arm delay since it began has elapsed: avoids inertial wheel tails skipping it).
+  *  'left' is kept for callers' compatibility and is never awaited. */
+-export const flightAwaiting = (kind: 'works' | 'left') => {
+-  if (kind !== 'works' || story.phase !== 'flight' || !film.active) return false
+-  const at = FLIGHT.works
++export const flightAwaiting = (kind: 'works' | 'left' | 'contact') => {
++  if (kind === 'left' || story.phase !== 'flight' || !film.active) return false
++  const at = FLIGHT[kind]
+   return flight.hold === at && film.time >= at - 1e-3 && performance.now() - flight.heldAt > FLIGHT.armMs
+ }
+ /** user released the works hold (fresh forward input in the carousel): the film continues from the same time. 'left' is a no-op (false). */
+-export function releaseFlight(kind: 'works' | 'left') {
++export function releaseFlight(kind: 'works' | 'left' | 'contact') {
+   if (!flightAwaiting(kind)) return false
+-  flight.worksDone = true
++  if (kind === 'contact') flight.contactDone = true; else flight.worksDone = true
+   flight.hold = -1; flight.ramp = 0 // accelerates smoothly from rest
+   setUi(false)
+   return true
+@@ -68,6 +68,7 @@ export function releaseFlight(kind: 'works' | 'left') {
+ function resetFlight(time: number) {
+   flight.ramp = 1; flight.rate = 1; flight.hold = -1; flight.heldAt = 0
+   flight.worksDone = time > FLIGHT.works + 1e-3
++  flight.contactDone = time > FLIGHT.contact + 1e-3
+   flight.leftDone = true
+   setUi(false)
+ }
+@@ -143,6 +144,22 @@ export function skipToEnd() {
+   journey.impulse = 0; journey.velocity = 0; journey.fast = true; journey.target = T_END
+ }
+ 
++/** menu → Contact: cut (under the veil) to just before the bridge stop */
++export function goContact() {
++  const ui = useUi.getState()
++  if (!ui.started) ui.setStarted(true)
++  if (!ui.scrolled) ui.setScrolled()
++  skipWalk()
++  journey.fast = false; journey.target = STORY.tPass
++  enterFilm(FLIGHT.contact - 0.6)
++}
++/** menu → About: the scene needs the rider, so a running film is left for the start of the road */
++export function leaveFilm() {
++  if (!film.active) return
++  exitFilm(); setPhase('ride')
++  journey.fast = false; journey.current = journey.target = 0.004
++}
++
+ /** legacy GateGallery hand-over (the gallery is no longer a scripted stop) */
+ export function startFlight() { if (story.phase === 'gallery') enterFilm(0) }
+ export function closeContact() { if (story.phase === 'contact') setPhase('done') }
+@@ -154,7 +171,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
+  */
+ function advanceFilm(dt: number) {
+   const t = film.time
+-  const next = !flight.worksDone && t <= FLIGHT.works + 1e-3 ? FLIGHT.works : -1
++  const next = !flight.worksDone && t <= FLIGHT.works + 1e-3 ? FLIGHT.works : !flight.contactDone && t <= FLIGHT.contact + 1e-3 ? FLIGHT.contact : -1
+   if (flight.hold >= 0) { film.time = flight.hold; flight.rate = 0; return } // waiting for the user
+   const [a, b] = FLIGHT.fast
+   const [s0, s1, e0, e1] = FLIGHT.sydney
+@@ -171,7 +188,7 @@ function advanceFilm(dt: number) {
+     const left = next - t
+     if (left <= 1e-3) {
+       film.time = next; flight.hold = next; flight.heldAt = performance.now(); flight.rate = 0
+-      setUi(true)
++      setUi(next === FLIGHT.works, next === FLIGHT.contact)
+       return
+     }
+     r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / FLIGHT.approach))))
+diff --git a/src/ui/AboutScene.tsx b/src/ui/AboutScene.tsx
+new file mode 100644
+index 0000000..97a6762
+--- /dev/null
++++ b/src/ui/AboutScene.tsx
+@@ -0,0 +1,43 @@
++import { useEffect, useRef } from 'react'
++import { useTranslation } from 'react-i18next'
++import { clearHash, go, replace } from '../hooks/useHash'
++import { useDialogFocus } from '../hooks/useDialogFocus'
++import { pointer } from '../store/pointer'
++import { useUi } from '../store/journey'
++
++/** About is a live scene: the camera comes round to the rider (scene/Rig) and this panel tilts with the mouse. */
++export default function AboutScene() {
++  const { t } = useTranslation(['content', 'ui'])
++  const dlg = useDialogFocus<HTMLDivElement>(true, '#about')
++  const card = useRef<HTMLElement>(null)
++  useEffect(() => {
++    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.repeat) clearHash() }
++    window.addEventListener('keydown', k)
++    let raf = 0, x = 0, y = 0
++    const loop = () => {
++      const on = !useUi.getState().reduced
++      x += ((on ? pointer.x : 0) - x) * 0.08; y += ((on ? pointer.y : 0) - y) * 0.08
++      if (card.current) card.current.style.transform = `perspective(1100px) rotateY(${9 + x * 9}deg) rotateX(${y * 7}deg) translate3d(${x * 10}px, ${-y * 8}px, 0)`
++      raf = requestAnimationFrame(loop)
++    }
++    raf = requestAnimationFrame(loop)
++    return () => { window.removeEventListener('keydown', k); cancelAnimationFrame(raf) }
++  }, [])
++  const facts = t('content:about.facts', { returnObjects: true }) as unknown as { k: string; v: string }[]
++  return (
++    <div className="about" role="dialog" aria-label={t('content:about.title')} ref={dlg} tabIndex={-1}>
++      <article ref={card} className="about-card">
++        <h2>{t('content:about.title')}</h2>
++        <p className="about-lead">{t('content:about.lead')}</p>
++        <p>{t('content:about.body')}</p>
++        <dl>{facts.map((f) => <div key={f.k}><dt>{f.k}</dt><dd>{f.v}</dd></div>)}</dl>
++        <div className="about-links">
++          <button onClick={() => replace('#philosophy')}>{t('content:philosophy.title')}</button>
++          <button onClick={() => replace('#skills')}>{t('content:skills.title')}</button>
++          <button onClick={() => go('#works')}>{t('ui:works')}</button>
++        </div>
++      </article>
++      <button className="about-close" onClick={clearHash}>← {t('ui:close')}</button>
++    </div>
++  )
++}
+diff --git a/src/ui/Chrome.tsx b/src/ui/Chrome.tsx
+index 304b03d..106182a 100644
+--- a/src/ui/Chrome.tsx
++++ b/src/ui/Chrome.tsx
+@@ -1,19 +1,20 @@
+ import { useEffect, useRef, useState } from 'react'
+ import { useTranslation } from 'react-i18next'
+-import { CHAPTERS } from '../data/chapters'
+ import { useUi } from '../store/journey'
+ import { go } from '../hooks/useHash'
+-import { SECTION_IDS } from './Sections'
+ import { jumpTo } from './nav'
+-import { openGallery, useStory, WALK_LOCK_S } from '../store/story'
++import { openGallery, goContact, leaveFilm, useStory, WALK_LOCK_S } from '../store/story'
+ 
+-const pad = (i: number) => String(i + 1).padStart(2, '0')
++const NAV: [string, string, () => void][] = [
++  ['home', 'M3 11.5 12 4l9 7.5M6 10v10h12V10M10 20v-6h4v6', () => jumpTo(0.004)],
++  ['about', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.8-4 3.8-5.5 7.5-5.5s6.700 1.500 7.500 5.500', () => { leaveFilm(); const u = useUi.getState(); if (!u.started) u.setStarted(true); go('#about') }],
++  ['projects', 'M12 3c4 2 5.500 6 4.500 11h-9C6.500 9 8 5 12 3M7.500 12 5 17h3M16.500 12 19 17h-3M10.500 17.500 12 21l1.500-3.500M12 8.500v.100', openGallery],
++  ['contact', 'M3 6h18v12H3zM3.500 7 12 13.500 20.500 7', goContact],
++]
+ 
+ /** Always-on chrome (from the moment loading ends, intro included): top-centre SCROLL cue + top-right hamburger menu. */
+ export default function Chrome() {
+-  const { t } = useTranslation(['ui', 'chapters', 'content'])
+-  const chapter = useUi((u) => u.chapter)
+-  const started = useUi((u) => u.started)
++  const { t } = useTranslation('ui')
+   const scrolled = useUi((u) => u.scrolled)
+   const [steerCue, setSteerCue] = useState(false) // shown for a few seconds once riding starts, then gone for good
+   useEffect(() => { if (!scrolled) return; const a = setTimeout(() => setSteerCue(true), (WALK_LOCK_S + 1) * 1000), b = setTimeout(() => setSteerCue(false), (WALK_LOCK_S + 7) * 1000); return () => { clearTimeout(a); clearTimeout(b) } }, [scrolled])
+@@ -44,26 +45,16 @@ export default function Chrome() {
+         <span /><span /><span />
+       </button>
+       {open && (
+-        <div className="menu-scrim" onClick={close}>
+-          <nav id="main-menu" className="menu" aria-label={t('ui:menuTitle')} onClick={(e) => e.stopPropagation()}>
+-            <h3>{t('ui:chapters')}</h3>
+-            <ol>
+-              {CHAPTERS.map((ch, i) => (
+-                <li key={ch.id}>
+-                  <button ref={i === 0 ? first : undefined} className={started && i === chapter ? 'on' : ''} onClick={() => { jumpTo(ch.start + 0.004); close() }}>
+-                    <b>{pad(i)}</b><span className="mt">{t(`chapters:${ch.id}.title`)}<small>{t(`chapters:${ch.id}.place`)}</small></span>
+-                  </button>
+-                </li>
+-              ))}
+-            </ol>
+-            <h3>{t('ui:portfolio')}</h3>
+-            <div className="menu-links">
+-              {SECTION_IDS.map((id) => <button key={id} className="ghost" onClick={() => { close(); go('#' + id) }}>{t(`content:${id}.title`)}</button>)}
+-              <button className="ghost on" onClick={() => { close(); go('#works') }}>{t('ui:works')}</button>
+-              <button className="ghost" onClick={() => { close(); openGallery() }}>{t('gate:gallery')}</button>
+-            </div>
+-          </nav>
+-        </div>
++        <nav id="main-menu" className="nm" aria-label={t('ui:menu')} onClick={close}>
++          <div className="nm-row" onClick={(e) => e.stopPropagation()}>
++            {NAV.map(([k, icon, run], i) => (
++              <button key={k} ref={i === 0 ? first : undefined} className="nm-item" onClick={() => { close(); run() }}>
++                <span><svg viewBox="0 0 24 24" aria-hidden><path d={icon} /></svg></span>{t(`ui:nav.${k}`)}
++              </button>
++            ))}
++          </div>
++          <button className="nm-back" aria-label={t('ui:nav.back')} onClick={close}>←</button>
++        </nav>
+       )}
+     </>
+   )
+diff --git a/src/ui/ContactView.tsx b/src/ui/ContactView.tsx
+new file mode 100644
+index 0000000..a5e33ac
+--- /dev/null
++++ b/src/ui/ContactView.tsx
+@@ -0,0 +1,69 @@
++import { useEffect, useRef, useState } from 'react'
++import { useTranslation } from 'react-i18next'
++import { releaseFlight } from '../store/story'
++
++// Placeholder data is never shown as live: a real address / a link with a path shows up by itself.
++const isRealEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !/example\.|^your-|^name@/i.test(e)
++const isRealLink = (u: string) => { try { const x = new URL(u); return x.pathname.replace(/\/$/, '').length > 1 && !/example\./.test(x.hostname) } catch { return false } }
++const face = (i: number) => `${import.meta.env.BASE_URL}private-faces/f${i}.webp`
++type Key = 'mail' | 'social' | 'credits'
++const ITEMS: { key: Key; glyph: string; face: number }[] = [{ key: 'mail', glyph: '@', face: 0 }, { key: 'social', glyph: 'in', face: 2 }, { key: 'credits', glyph: '©', face: 4 }]
++
++/** Contact Me, held under the Harbour Bridge. A forward scroll / swipe / ↓ rides on (first person) to Glebe. */
++export default function ContactView() {
++  const { t } = useTranslation(['ui', 'content'])
++  const [hot, setHot] = useState<Key | null>(null)
++  const [open, setOpen] = useState<Key | null>(null)
++  const root = useRef<HTMLElement>(null)
++  useEffect(() => {
++    const opened = performance.now()
++    let last = opened, t0 = 0, y = 0, done = false, ty = 0, tt = 0
++    const next = () => { if (!done) done = releaseFlight('contact') }
++    const wheel = (e: WheelEvent) => { // only a gesture begun here counts (no inertial tail from the flight)
++      e.preventDefault(); e.stopPropagation()
++      const now = performance.now()
++      if (now - last > 260) { t0 = now; y = 0 }
++      last = now
++      y += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1)
++      if (t0 > opened && y > 48) next()
++    }
++    const ts = (e: TouchEvent) => { ty = e.touches[0].clientY; tt = performance.now() }
++    const tm = (e: TouchEvent) => { if (tt > opened && ty - e.touches[0].clientY > 56) next() }
++    const key = (e: KeyboardEvent) => {
++      if (e.repeat || !['ArrowDown', 'PageDown', ' '].includes(e.key)) return
++      if (e.key === ' ' && (e.target as HTMLElement | null)?.closest?.('button, a')) return
++      e.preventDefault(); next()
++    }
++    const el = root.current!
++    el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('touchstart', ts, { passive: true }); el.addEventListener('touchmove', tm, { passive: true })
++    window.addEventListener('keydown', key)
++    return () => { el.removeEventListener('wheel', wheel); el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm); window.removeEventListener('keydown', key) }
++  }, [])
++  const email = t('content:contact.email')
++  const raw = t('content:contact.links', { returnObjects: true })
++  const links = (Array.isArray(raw) ? raw as { label: string; url: string }[] : []).filter((l) => isRealLink(l.url))
++  return (
++    <section ref={root} className="ct" aria-label={t('ui:contactView.title')}>
++      <h2 className="ct-title">{t('ui:contactView.title')}</h2>
++      <p className="ct-sub">{t('content:contact.body')}</p>
++      <div className="ct-row">
++        {ITEMS.map((it) => (
++          <div key={it.key} className={'ct-item' + (hot === it.key || open === it.key ? ' on' : '')}>
++            <span className="ct-pill" aria-hidden><img src={face(it.face)} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} />{t(`ui:contactView.${it.key}`)}</span>
++            <button className="ct-glyph" aria-label={t(`ui:contactView.${it.key}`)} aria-expanded={open === it.key}
++              onPointerEnter={() => setHot(it.key)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(it.key)} onBlur={() => setHot(null)}
++              onClick={() => setOpen(open === it.key ? null : it.key)}>{it.glyph}</button>
++          </div>
++        ))}
++      </div>
++      {open && (
++        <div className="ct-card" role="status">
++          {open === 'mail' && (isRealEmail(email) ? <a href={`mailto:${email}`}>{email}</a> : <span>{t('ui:contactView.mailSoon')}</span>)}
++          {open === 'social' && (links.length ? links.map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>) : <span>{t('ui:contactView.socialSoon')}</span>)}
++          {open === 'credits' && <span>{t('ui:contactView.creditsText')}</span>}
++        </div>
++      )}
++      <button className="ct-go" onClick={() => releaseFlight('contact')}><i aria-hidden>↓</i>{t('ui:contactView.go')}</button>
++    </section>
++  )
++}
+diff --git a/src/ui/GateGallery.css b/src/ui/GateGallery.css
+index 2794d80..7a111de 100644
+--- a/src/ui/GateGallery.css
++++ b/src/ui/GateGallery.css
+@@ -13,23 +13,37 @@
+ .gg-track.is-drag { cursor: grabbing; user-select: none; }
+ .gg-track.is-drag .gg-card { pointer-events: none; }
+ 
+-.gg-card { all: unset; box-sizing: border-box; position: relative; flex: none; width: var(--w); height: var(--h); border-radius: 22px; overflow: hidden;
+-  cursor: inherit; display: block; background: rgba(46,24,48,.34); border: 1px solid rgba(255,236,214,.28);
+-  -webkit-backdrop-filter: blur(10px) saturate(1.15); backdrop-filter: blur(10px) saturate(1.15);
+-  box-shadow: 0 24px 60px -24px rgba(30,8,30,.6); transform: scale(.93); opacity: .78;
+-  transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .35s, border-color .25s; }
+-.gg-card.on { transform: scale(1); opacity: 1; border-color: rgba(255,236,214,.55); }
+-.gg-card:focus-visible { outline: 2px solid #ffd9a8; outline-offset: 4px; }
+-.gg-cover { position: absolute; inset: 0 0 auto 0; width: 100%; height: 58%; object-fit: cover; opacity: .92; -webkit-user-drag: none; }
+-.gg-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(40,16,40,0) 36%, rgba(34,12,36,.72) 78%); pointer-events: none; }
+-.gg-badge { position: absolute; top: 14px; left: 14px; z-index: 1; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+-  background: rgba(30,12,32,.5); border: 1px solid rgba(255,236,214,.3); }
+-.gg-meta { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 22px 22px 24px; display: flex; flex-direction: column; gap: 8px; text-shadow: 0 1px 10px rgba(30,8,30,.5); }
++.gg-card { all: unset; box-sizing: border-box; position: relative; z-index: 1; flex: none; width: var(--w); height: var(--h); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 14px;
++  transform: scale(.94); transition: transform .45s cubic-bezier(.2,.8,.2,1); animation: gg-bob 6s ease-in-out infinite; }
++.gg-card:nth-child(even) { animation-delay: -3s; }
++.gg-card.on { transform: scale(1); }
++.gg-panel { position: relative; flex: 1; width: 100%; min-height: 0; border-radius: 26px; overflow: hidden; display: block; background: rgba(255,255,255,.3); border: 1px solid rgba(255,255,255,.6);
++  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
++  -webkit-mask-image: linear-gradient(to bottom, #000 58%, rgba(0,0,0,.45) 76%, transparent 98%); mask-image: linear-gradient(to bottom, #000 58%, rgba(0,0,0,.45) 76%, transparent 98%); }
++.gg-cover { position: absolute; inset: 14px 14px auto; width: calc(100% - 28px); height: 46%; object-fit: cover; border-radius: 16px; -webkit-user-drag: none; }
++.gg-meta { position: absolute; left: 0; right: 0; top: calc(46% + 22px); bottom: 0; padding: 0 22px; display: flex; flex-direction: column; gap: 8px; text-shadow: 0 1px 10px rgba(16,30,56,.55); }
+ .gg-eyebrow { font-size: 12px; letter-spacing: .06em; opacity: .85; }
+-.gg-meta strong { font-size: clamp(20px, 2.2vw, 28px); font-weight: 600; line-height: 1.15; text-wrap: balance; }
+-.gg-sum { font-size: 14px; opacity: .88; text-wrap: pretty; }
+-.gg-open { margin-top: 6px; font-size: 13px; font-weight: 500; transition: transform .25s; }
+-.gg-card:hover .gg-open { transform: translateX(4px); }
++.gg-meta strong { font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; line-height: 1.15; text-wrap: balance; }
++.gg-sum, .gg-tags { font-size: 14px; line-height: 1.5; opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .3s; }
++.gg-tags { display: flex; gap: 6px; flex-wrap: wrap; }
++.gg-tags i { font-style: normal; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); }
++.gg-rocket { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: #fff; color: #25304a; box-shadow: 0 7px 0 rgba(140,160,200,.7), 0 18px 26px -12px rgba(10,20,44,.6); transition: transform .25s; }
++.gg-rocket svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
++.gg-card:hover .gg-panel, .gg-card:focus-visible .gg-panel { background: rgba(32,42,68,.9); -webkit-mask-image: none; mask-image: none; }
++.gg-card:hover .gg-sum, .gg-card:hover .gg-tags, .gg-card:focus-visible .gg-sum, .gg-card:focus-visible .gg-tags { opacity: 1; transform: none; }
++.gg-card:hover .gg-rocket, .gg-card:focus-visible .gg-rocket { transform: translateY(-6px) rotate(20deg); }
++.gg-card:focus-visible .gg-panel { outline: 3px solid #ffd9a8; outline-offset: -3px; }
++@media (hover: none) { .gg-card.on .gg-sum, .gg-card.on .gg-tags { opacity: 1; transform: none; } }
++@keyframes gg-bob { 50% { translate: 0 -10px; } }
++
++/* cloud bank the cards sink into */
++.gg-sky { position: absolute; inset: auto 0 0; height: 64%; overflow: hidden; pointer-events: none; }
++.gg-sky i { position: absolute; inset: 0 -20%; animation: gg-drift 26s ease-in-out infinite alternate;
++  background: radial-gradient(14% 36% at 8% 86%, #fff 30%, transparent 72%), radial-gradient(18% 46% at 24% 98%, #fff 34%, transparent 72%), radial-gradient(13% 34% at 39% 90%, #f4f8ff 28%, transparent 72%),
++    radial-gradient(20% 50% at 56% 102%, #fff 34%, transparent 72%), radial-gradient(12% 32% at 70% 84%, #fff 26%, transparent 72%), radial-gradient(18% 44% at 84% 96%, #f4f8ff 32%, transparent 72%), radial-gradient(14% 40% at 97% 88%, #fff 30%, transparent 72%); }
++.gg-sky i:nth-child(2) { animation-duration: 34s; animation-delay: -12s; transform: scaleX(-1); opacity: .7; top: -12%; }
++.gg-sky i:nth-child(3) { inset: 62% -20% 0; background: linear-gradient(to bottom, transparent, rgba(255,255,255,.9)); animation: none; }
++@keyframes gg-drift { from { translate: -5% 0; } to { translate: 5% 2%; } }
+ 
+ .gg-end { flex: none; width: min(80vw, 420px); display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; padding-right: calc(50vw - min(80vw, 420px) / 2);
+   box-sizing: content-box; text-shadow: 0 1px 14px rgba(30,8,30,.5); }
+@@ -41,7 +55,7 @@
+ .gg-cta:active { transform: scale(.97); }
+ .gg-cta:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+ 
+-.gg-hint { position: absolute; bottom: clamp(14px, 3vh, 30px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .8; text-shadow: 0 1px 8px rgba(30,8,30,.5); }
++.gg-hint { z-index: 2; color: #24344f; position: absolute; bottom: clamp(14px, 3vh, 30px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; text-shadow: 0 1px 8px #fff; }
+ 
+ .gg-detail { position: absolute; inset: 0; z-index: 2; pointer-events: auto; overflow-y: auto; padding: clamp(16px, 5vh, 56px) clamp(16px, 5vw, 64px);
+   background: rgba(36,14,38,.52); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); animation: gg-in .3s ease-out; }
+@@ -59,5 +73,5 @@
+ .gg-links a:focus-visible, .gg-back:focus-visible { outline: 2px solid #ffd9a8; outline-offset: 2px; }
+ @keyframes gg-in { from { opacity: 0; } }
+ 
+-@media (max-width: 640px) { .gg-track { --h: min(70vh, 560px); --w: 78vw; gap: 18px; } .gg-head { right: 20px; } }
+-@media (prefers-reduced-motion: reduce) { .gg-card, .gg-cta, .gg-open { transition: none; } .gg-detail { animation: none; } }
++@media (max-width: 640px) { .gg-track { --h: min(70vh, 560px); --w: 78vw; gap: 18px; } .gg-head { right: 72px; } }
++@media (prefers-reduced-motion: reduce) { .gg-card, .gg-cta, .gg-sum, .gg-rocket { transition: none; } .gg-card, .gg-sky i { animation: none; } .gg-detail { animation: none; } }
+diff --git a/src/ui/GateGallery.tsx b/src/ui/GateGallery.tsx
+index 6bdcb8e..78d172d 100644
+--- a/src/ui/GateGallery.tsx
++++ b/src/ui/GateGallery.tsx
+@@ -161,6 +161,7 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
+   return (
+     <section ref={root} className={inFlight ? 'gg gg-flight' : 'gg'} aria-label={t('title')} lang={lang}>
+       {inFlight && <div className="gg-clouds" aria-hidden><i /><i /><i /><i /><i /></div>}
++      <div className="gg-sky" aria-hidden><i /><i /><i /></div>
+       <header className="gg-head">
+         <h2>{t('title')}</h2>
+         <span className="gg-count" aria-live="polite">{String(Math.min(active + 1, list.length)).padStart(2, '0')} {t('of')} {String(list.length).padStart(2, '0')}</span>
+@@ -171,14 +172,16 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
+         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDragStart={(e) => e.preventDefault()}>
+         {list.map((p, i) => (
+           <button key={p.id} className={`gg-card${i === active ? ' on' : ''}`} onClick={() => openCard(p.id)} aria-label={`${L(p).title} — ${t('open')}`}>
+-            <img className="gg-cover" src={asset(p.cover)} alt="" draggable={false} />
+-            <span className="gg-badge">{t('preview')}</span>
+-            <span className="gg-meta">
+-              <span className="gg-eyebrow">{String(i + 1).padStart(2, '0')} · {p.category}</span>
+-              <strong>{L(p).title}</strong>
+-              <span className="gg-sum">{L(p).summary}</span>
+-              <span className="gg-open">{t('open')} →</span>
++            <span className="gg-panel">
++              <img className="gg-cover" src={asset(p.cover)} alt="" draggable={false} />
++              <span className="gg-meta">
++                <span className="gg-eyebrow">{String(i + 1).padStart(2, '0')} · {p.category}</span>
++                <strong>{L(p).title}</strong>
++                <span className="gg-sum">{L(p).summary}</span>
++                <span className="gg-tags">{p.tags.slice(0, 3).map((g) => <i key={g}>{g}</i>)}</span>
++              </span>
+             </span>
++            <span className="gg-rocket" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 3c4 2 5.5 6 4.5 11h-9C6.5 9 8 5 12 3M7.5 12 5 17h3M16.5 12 19 17h-3M10.5 17.5 12 21l1.500-3.500" /></svg></span>
+           </button>
+         ))}
+         <div className="gg-end">
+diff --git a/src/ui/Hud.tsx b/src/ui/Hud.tsx
+index dada89a..b4af11e 100644
+--- a/src/ui/Hud.tsx
++++ b/src/ui/Hud.tsx
+@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
+ import { CHAPTERS } from '../data/chapters'
+ import i18n from 'i18next'
+ import { journey, useUi } from '../store/journey'
+-import { story, useStory, closeContact, skipToEnd } from '../store/story'
++import { story, useStory, goContact } from '../store/story'
+ import { go } from '../hooks/useHash'
+ import { T_END } from '../scene/path'
+ import { SECTION_IDS } from './Sections'
+@@ -27,48 +27,6 @@ const HIDDEN_TITLE = 'mywork' // the old "My Work" end card is gone: Contact Me
+ i18n.addResourceBundle('en', 'story', { soon: 'Coming soon', emailSoon: 'Email: coming soon', linksSoon: 'Social links: coming soon' }, true, true)
+ i18n.addResourceBundle('ko', 'story', { soon: '준비 중', emailSoon: '이메일: 준비 중', linksSoon: '소셜 링크: 준비 중' }, true, true)
+ 
+-// Placeholder data = not shown as live. Real values (valid email, link with a path) show automatically.
+-const isRealEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !/example\.|^your-|^name@/i.test(e)
+-const isRealLink = (u: string) => { try { const x = new URL(u); return x.pathname.replace(/\/$/, '').length > 1 && !/example\./.test(x.hostname) } catch { return false } }
+-
+-const CONTACT_CSS = `
+-.contact-panel{position:fixed;left:clamp(16px,5vw,64px);bottom:clamp(16px,8vh,72px);z-index:20;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:24px 28px;border-radius:16px;background:rgba(255,252,246,.9);color:#2a2622;backdrop-filter:blur(10px);word-break:keep-all;display:flex;flex-direction:column;gap:10px}
+-.contact-panel .cp-body{overflow-y:auto;min-height:0;display:grid;gap:10px;overscroll-behavior:contain}
+-.contact-panel .cp-soon{opacity:.6}
+-@media (max-height:480px){
+- .contact-panel{left:12px;bottom:12px;width:min(40vw,300px);max-height:calc(100vh - 24px);padding:12px 14px;gap:6px;font-size:12px;line-height:1.4}
+- .contact-panel .eyebrow,.contact-panel .cp-desc{display:none}
+- .contact-panel h2{font-size:16px;margin:0}
+- .contact-panel .cp-body{gap:6px}
+-}
+-@media (max-width:600px) and (orientation:portrait){
+- .contact-panel{left:0;right:0;bottom:0;width:auto;max-height:55vh;border-radius:16px 16px 0 0;padding:18px 20px calc(18px + env(safe-area-inset-bottom))}
+-}`
+-
+-function ContactMe() {
+-  const { t } = useTranslation(['story', 'content', 'ui'])
+-  const email = t('content:contact.email')
+-  const raw = t('content:contact.links', { returnObjects: true })
+-  const links = (Array.isArray(raw) ? raw as { label: string; url: string }[] : []).filter((l) => isRealLink(l.url))
+-  useEffect(() => {
+-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeContact() }
+-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+-  }, [])
+-  return (
+-    <section className="contact-panel" role="dialog" aria-label={t('story:contactMe')}>
+-      <style>{CONTACT_CSS}</style>
+-      <span className="eyebrow">{t('content:contact.title')}</span>
+-      <h2>{t('story:contactMe')}</h2>
+-      <div className="cp-body">
+-        <p className="cp-desc">{t('content:contact.body')}</p>
+-        {isRealEmail(email) ? <p><a href={`mailto:${email}`}><strong>{email}</strong></a></p> : <p className="cp-soon">{t('story:emailSoon')}</p>}
+-        {links.length ? <p style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>{links.map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</p> : <p className="cp-soon">{t('story:linksSoon')}</p>}
+-      </div>
+-      <button className="ghost on" autoFocus onClick={closeContact}>{t('story:keepRiding')}</button>
+-    </section>
+-  )
+-}
+-
+ export default function Hud() {
+   const { t } = useTranslation(['ui', 'chapters', 'content'])
+   const chapter = useUi((u) => u.chapter)
+@@ -108,22 +66,16 @@ export default function Hud() {
+         </div>
+       )}
+       <div ref={wash} aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', opacity: 0, zIndex: 5, background: 'radial-gradient(ellipse at 50% 60%, #fff 25%, rgba(255,255,255,.88) 100%)' }} />
+-      {phase === 'contact' && <ContactMe />}
+       {last && atEnd && !busy && !filmOn && (
+         <p role="status" style={{ position: 'fixed', left: '50%', top: 'clamp(76px, 14vh, 108px)', transform: 'translateX(-50%)', zIndex: 12, margin: 0, width: 'max-content', maxWidth: 'calc(100vw - 32px)', textAlign: 'center', fontSize: 'clamp(16px, 2.4vw, 22px)', fontWeight: 700, wordBreak: 'keep-all', textShadow: '0 1px 12px rgba(255,255,255,.85), 0 0 2px rgba(255,255,255,.7)', pointerEvents: 'none', animation: 'rise .7s backwards' }}>
+           {t('chapters:mywork.line')}
+         </p>
+       )}
+-      {!room && (phase === 'flight' || !last) && phase !== 'gallery' && phase !== 'contact' && (
+-        <div className="hud-actions">
+-          <button className="ghost" onClick={skipToEnd}>{t('ui:skip')}</button>
+-        </div>
+-      )}
+       {last && !filmOn && (
+         <nav className="portfolio-nav" aria-label={t('ui:sections')}>
+           {SECTION_IDS.slice(0, 2).map((id) => <button key={id} className="ghost" onClick={() => go('#' + id)}>{t(`content:${id}.title`)}</button>)}
+           <button className="ghost on" onClick={() => go('#works')}>{t('ui:works')}</button>
+-          {SECTION_IDS.slice(2).map((id) => <button key={id} className="ghost" onClick={() => go('#' + id)}>{t(`content:${id}.title`)}</button>)}
++          {SECTION_IDS.slice(2).map((id) => <button key={id} className="ghost" onClick={() => (id === 'contact' ? goContact() : go('#' + id))}>{t(`content:${id}.title`)}</button>)}
+         </nav>
+       )}
+       {!walking && !filmOn && phase !== 'gallery' && phase !== 'land' && phase !== 'contact' && (
+diff --git a/src/ui/LangToggle.tsx b/src/ui/LangToggle.tsx
+index 26d446c..be33091 100644
+--- a/src/ui/LangToggle.tsx
++++ b/src/ui/LangToggle.tsx
+@@ -9,7 +9,7 @@ export default function LangToggle() {
+   const cur = (i18n.resolvedLanguage ?? 'en') as Lang
+   const items: [Lang, string][] = [['en', 'EN'], ['ko', 'KR']]
+   // the route film and the room ending keep the frame clear; opening the menu brings the switch back
+-  const cinema = useStory((s) => s.phase === 'flight' || s.room)
++  const cinema = useStory((s) => (s.phase === 'flight' && !s.works && !s.contact) || s.room)
+   const menuOpen = useUi((u) => u.menuOpen)
+   if (cinema && !menuOpen) return null
+   return (
+diff --git a/src/ui/ScrollCursor.tsx b/src/ui/ScrollCursor.tsx
+new file mode 100644
+index 0000000..f977522
+--- /dev/null
++++ b/src/ui/ScrollCursor.tsx
+@@ -0,0 +1,25 @@
++import { useEffect, useRef } from 'react'
++import { useTranslation } from 'react-i18next'
++import { useUi } from '../store/journey'
++
++/** Before the ride: a "SCROLL" pill that trails the mouse cursor (touch devices keep the top cue instead). */
++export default function ScrollCursor() {
++  const { t } = useTranslation('ui')
++  const scrolled = useUi((u) => u.scrolled)
++  const menuOpen = useUi((u) => u.menuOpen)
++  const el = useRef<HTMLDivElement>(null)
++  useEffect(() => {
++    if (scrolled) return
++    let x = innerWidth / 2, y = innerHeight * 0.72, cx = x, cy = y, raf = 0
++    const move = (e: PointerEvent) => { if (e.pointerType === 'mouse') { x = e.clientX; y = e.clientY } }
++    const loop = () => {
++      cx += (x - cx) * 0.22; cy += (y - cy) * 0.22
++      if (el.current) el.current.style.transform = `translate(${cx + 16}px, ${cy + 18}px)`
++      raf = requestAnimationFrame(loop)
++    }
++    window.addEventListener('pointermove', move, { passive: true }); raf = requestAnimationFrame(loop)
++    return () => { window.removeEventListener('pointermove', move); cancelAnimationFrame(raf) }
++  }, [scrolled])
++  if (scrolled || menuOpen) return null
++  return <div ref={el} className="scroll-cursor" role="note">{t('scrollCue')}<i aria-hidden>↓</i></div>
++}
+diff --git a/src/ui/Sections.tsx b/src/ui/Sections.tsx
+index cbce6c6..720a864 100644
+--- a/src/ui/Sections.tsx
++++ b/src/ui/Sections.tsx
+@@ -2,12 +2,12 @@ import { useEffect } from 'react'
+ import { useTranslation } from 'react-i18next'
+ import { useHash, clearHash, go } from '../hooks/useHash'
+ import { useDialogFocus } from '../hooks/useDialogFocus'
++import AboutScene from './AboutScene'
+ 
+ export const SECTION_IDS = ['about', 'philosophy', 'skills', 'contact'] as const
+ type Id = (typeof SECTION_IDS)[number]
+ export const isOverlayHash = (h: string) => h.startsWith('#works') || SECTION_IDS.some((s) => h === '#' + s)
+ 
+-interface Fact { k: string; v: string }
+ interface Pt { t: string; d: string }
+ interface Group { name: string; items: string[] }
+ interface Link { label: string; url: string }
+@@ -17,10 +17,11 @@ export default function Sections() {
+   const hash = useHash()
+   const { t } = useTranslation(['content', 'ui'])
+   const id = hash.slice(1) as Id
+-  const open = SECTION_IDS.includes(id)
++  const open = SECTION_IDS.includes(id) && id !== 'about'
+   const dlg = useDialogFocus<HTMLDivElement>(open, hash)
+   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.repeat) clearHash() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open])
+-  if (!SECTION_IDS.includes(id)) return null
++  if (id === 'about') return <AboutScene />
++  if (!open) return null
+   const arr = <T,>(k: string) => (t(`content:${id}.${k}`, { returnObjects: true }) as unknown as T[]) ?? []
+   return (
+     <div className="works section" role="dialog" aria-modal="true" aria-label={t(`content:${id}.title`)} ref={dlg} tabIndex={-1}>
+@@ -29,10 +30,6 @@ export default function Sections() {
+         <button className="ghost" onClick={clearHash}>{t('ui:close')} <span aria-hidden>✕</span></button>
+       </div>
+       <article className="detail">
+-        {id === 'about' && <>
+-          <p className="lead">{t('content:about.lead')}</p><p>{t('content:about.body')}</p>
+-          <dl className="facts">{arr<Fact>('facts').map((f) => <div key={f.k}><dt>{f.k}</dt><dd>{f.v}</dd></div>)}</dl>
+-        </>}
+         {id === 'philosophy' && <>
+           <p className="lead">{t('content:philosophy.lead')}</p>
+           <div className="points">{arr<Pt>('points').map((p, i) => <div key={p.t}><span className="eyebrow">0{i + 1}</span><strong>{p.t}</strong><p>{p.d}</p></div>)}</div>
+diff --git a/src/ui/ux.css b/src/ui/ux.css
+new file mode 100644
+index 0000000..5001951
+--- /dev/null
++++ b/src/ui/ux.css
+@@ -0,0 +1,62 @@
++/* cursor-following scroll hint */
++.scroll-cursor { position: fixed; left: 0; top: 0; z-index: 24; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(27,26,31,.82); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .2em; white-space: nowrap; }
++.scroll-cursor i { font-style: normal; animation: cue-bob 1.2s ease-in-out infinite; }
++html[lang='ko'] .scroll-cursor { letter-spacing: .06em; font-size: 12px; }
++@keyframes cue-bob { 50% { transform: translateY(4px); } }
++@media (hover: hover) and (pointer: fine) { .scroll-cue { display: none; } }
++@media (hover: none) { .scroll-cursor { display: none; } }
++
++/* language switch: bottom right */
++.lang { top: auto; right: 16px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 34px); z-index: 45; }
++@media (max-width: 560px) { .lang { right: 12px; } }
++
++/* menu: a row of icons */
++.nm { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: rgba(24,30,44,.58); backdrop-filter: blur(10px); animation: nm-in .3s ease-out; }
++.nm-row { display: flex; gap: clamp(14px, 4vw, 54px); flex-wrap: wrap; justify-content: center; padding: 0 16px; }
++.nm-item { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 14px; color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; min-width: 96px; text-align: center; animation: nm-up .45s cubic-bezier(.2,.8,.2,1) both; }
++html[lang='ko'] .nm-item { letter-spacing: .04em; font-size: 15px; }
++.nm-item:nth-child(2) { animation-delay: .05s; } .nm-item:nth-child(3) { animation-delay: .1s; } .nm-item:nth-child(4) { animation-delay: .15s; }
++.nm-item span { width: clamp(76px, 10vw, 112px); aspect-ratio: 1; border-radius: 30px; display: grid; place-items: center; background: linear-gradient(160deg, #fff, #dbe6f5); color: #25304a; box-shadow: 0 10px 0 rgba(120,140,180,.55), 0 26px 40px -16px rgba(0,0,0,.55); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
++.nm-item svg { width: 48%; height: 48%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
++.nm-item:hover span, .nm-item:focus-visible span { transform: translateY(-10px) rotate(-5deg) scale(1.06); }
++.nm-item:focus-visible span { outline: 3px solid #ffd9a8; outline-offset: 4px; }
++.nm-back { all: unset; cursor: pointer; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,.6); color: #fff; font-size: 22px; }
++.nm-back:hover, .nm-back:focus-visible { background: rgba(255,255,255,.18); }
++@keyframes nm-in { from { opacity: 0; } } @keyframes nm-up { from { opacity: 0; transform: translateY(24px); } }
++
++/* About scene */
++.about { position: fixed; inset: 0; z-index: 26; pointer-events: none; outline: none; }
++.about-card { pointer-events: auto; position: absolute; left: clamp(16px, 7vw, 120px); top: 0; bottom: 0; margin: auto 0; height: fit-content; max-height: calc(100vh - 140px); overflow-y: auto; width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 30px 32px; border-radius: 24px; color: #fff; background: rgba(34,44,66,.56); border: 1px solid rgba(255,255,255,.4); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 30px 70px -28px rgba(10,16,34,.7); word-break: keep-all; transform-style: preserve-3d; animation: nm-in .7s .25s both; }
++.about-card h2 { margin: 0 0 10px; font-size: clamp(24px, 3vw, 36px); }
++.about-card p { margin: 0 0 12px; font-size: 14px; line-height: 1.65; }
++.about-card .about-lead { font-size: 17px; font-weight: 600; line-height: 1.45; }
++.about-card dl { margin: 6px 0 16px; display: grid; gap: 6px; font-size: 13px; }
++.about-card dl div { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; } .about-card dt { opacity: .7; } .about-card dd { margin: 0; }
++.about-links { display: flex; gap: 8px; flex-wrap: wrap; }
++.about-links button, .about-close { all: unset; cursor: pointer; padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid rgba(255,255,255,.55); }
++.about-links button:hover, .about-links button:focus-visible { background: rgba(255,255,255,.2); }
++.about-close { pointer-events: auto; position: absolute; top: max(18px, env(safe-area-inset-top)); left: clamp(16px, 4vw, 48px); background: rgba(27,26,31,.7); color: #fff; border: 0; }
++body:has(.about) .iv, body:has(.about) .scroll-cursor, body:has(.about) .scroll-cue { display: none; }
++@media (max-width: 700px) and (orientation: portrait) { .about-card { left: 12px; right: 12px; top: auto; bottom: 96px; width: auto; max-height: 46vh; margin: 0; padding: 20px; } }
++
++/* Contact under the Harbour Bridge */
++.ct { position: fixed; inset: 0; z-index: 28; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px 16px 80px; box-sizing: border-box; color: #fff; text-align: center; word-break: keep-all; background: radial-gradient(ellipse at 50% 55%, rgba(16,30,54,.46), rgba(16,30,54,.08) 72%); animation: nm-in .6s ease-out; touch-action: none; }
++.ct-title { margin: 0; font-size: clamp(38px, 9vw, 118px); line-height: 1; font-weight: 800; letter-spacing: -.02em; text-shadow: 0 2px 0 #c9d8ee, 0 4px 0 #b4c6e2, 0 6px 0 #9fb3d4, 0 20px 36px rgba(8,18,40,.55); }
++.ct-sub { margin: 0; max-width: 34em; font-size: 15px; text-shadow: 0 1px 10px rgba(8,18,40,.8); }
++.ct-row { display: flex; gap: clamp(18px, 6vw, 80px); margin-top: 56px; }
++.ct-item { position: relative; display: grid; justify-items: center; }
++.ct-glyph { all: unset; cursor: pointer; width: clamp(78px, 11vw, 132px); aspect-ratio: 1; border-radius: 34px; display: grid; place-items: center; font-size: clamp(36px, 5vw, 62px); font-weight: 800; color: #24344f; background: linear-gradient(155deg, #fff, #d3e1f6); box-shadow: 0 12px 0 #8fa6c9, 0 30px 44px -18px rgba(0,0,0,.6); animation: ct-float 4s ease-in-out infinite; transition: scale .25s, rotate .25s; }
++.ct-item:nth-child(2) .ct-glyph { animation-delay: -1.3s; } .ct-item:nth-child(3) .ct-glyph { animation-delay: -2.6s; }
++.ct-item.on .ct-glyph { scale: 1.12; rotate: -6deg; }
++.ct-glyph:focus-visible { outline: 3px solid #ffd9a8; outline-offset: 5px; }
++.ct-pill { position: absolute; bottom: calc(100% + 18px); display: flex; align-items: center; gap: 8px; padding: 6px 16px 6px 6px; border-radius: 999px; background: #fff; color: #222b3d; font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0; transform: translateY(10px) scale(.9); transition: opacity .2s, transform .25s cubic-bezier(.2,1.4,.3,1); pointer-events: none; }
++.ct-pill img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
++.ct-item.on .ct-pill { opacity: 1; transform: none; }
++.ct-card { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; padding: 12px 22px; margin-top: 14px; border-radius: 16px; background: rgba(255,255,255,.92); color: #222b3d; font-size: 14px; max-width: min(520px, 100%); }
++.ct-card a { color: inherit; font-weight: 700; }
++.ct-go { all: unset; cursor: pointer; margin-top: 22px; display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-shadow: 0 1px 8px rgba(8,18,40,.8); }
++.ct-go i { font-style: normal; font-size: 22px; animation: cue-bob 1.2s ease-in-out infinite; }
++@keyframes ct-float { 50% { translate: 0 -10px; } }
++@media (max-height: 560px) { .ct { gap: 10px; padding-bottom: 40px; } .ct-title { font-size: 40px; } .ct-sub { display: none; } .ct-row { margin-top: 46px; } .ct-glyph { width: 70px; font-size: 32px; border-radius: 22px; } .ct-go { margin-top: 10px; } }
++@media (prefers-reduced-motion: reduce) { .ct-glyph, .ct-go i, .scroll-cursor i { animation: none; } }
++body:has(.gg) .iv, body:has(.ct) .iv, body:has(.gg) .scroll-cursor, body:has(.ct) .scroll-cursor, body:has(.gg) .scroll-cue { display: none; }
