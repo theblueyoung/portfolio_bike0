@@ -3182,35 +3182,48 @@ function build() {
     // ROOM-FURNITURE-2 (owner 12/18): solid-oak desk - plank top with a rounded front edge and a shadow gap, inset aprons, a slim drawer
     // with a brass pull, four turned legs that splay and taper to the floor
     const OAKD = '#a9865a', cyl = (bag: Bag, a: V3, b: V3, rad: number, col: string, M?: THREE.Matrix4) => bag.add(T.cyl, M ? M.clone().multiply(seg(V(a), V(b), rad * 2)) : seg(V(a), V(b), rad * 2), col)
-    A(wood, -1.25, 1.25, DT - 0.03, DT, DZ0, DZ1 - 0.015, '#f1dcc0')
-    cyl(wood, [-1.25, DT - 0.015, DZ1 - 0.015], [1.25, DT - 0.015, DZ1 - 0.015], 0.015, '#f1dcc0') // eased front edge
-    A(plain, -1.22, 1.22, DT - 0.038, DT - 0.03, DZ0 + 0.02, DZ1 - 0.04, '#5a4631') // shadow gap under the top
-    for (const z of [DZ0 + 0.06, DZ1 - 0.09]) A(plain, -1.14, 1.14, DT - 0.11, DT - 0.038, z, z + 0.022, OAK) // long aprons
-    for (const x of [-1.15, 1.128]) A(plain, x, x + 0.022, DT - 0.11, DT - 0.038, DZ0 + 0.06, DZ1 - 0.07, OAK)
-    A(plain, 0.5, 1.1, DT - 0.135, DT - 0.04, DZ0 + 0.1, DZ1 - 0.05, OAKD); A(plain, 0.52, 1.08, DT - 0.125, DT - 0.05, DZ1 - 0.05, DZ1 - 0.044, OAK) // drawer case + front
-    cyl(metal, [0.74, DT - 0.088, DZ1 - 0.03], [0.86, DT - 0.088, DZ1 - 0.03], 0.006, '#b08d4f')
+    A(wood, -1.0, 1.0, DT - 0.03, DT, DZ0, DZ1 - 0.015, '#f1dcc0')
+    cyl(wood, [-1.0, DT - 0.015, DZ1 - 0.015], [1.0, DT - 0.015, DZ1 - 0.015], 0.015, '#f1dcc0') // eased front edge
+    A(plain, -0.97, 0.97, DT - 0.038, DT - 0.03, DZ0 + 0.02, DZ1 - 0.04, '#5a4631') // shadow gap under the top
+    for (const z of [DZ0 + 0.06, DZ1 - 0.09]) A(plain, -0.9, 0.9, DT - 0.11, DT - 0.038, z, z + 0.022, OAK) // long aprons
+    for (const x of [-0.91, 0.888]) A(plain, x, x + 0.022, DT - 0.11, DT - 0.038, DZ0 + 0.06, DZ1 - 0.07, OAK)
+    A(plain, 0.3, 0.86, DT - 0.135, DT - 0.04, DZ0 + 0.1, DZ1 - 0.05, OAKD); A(plain, 0.32, 0.84, DT - 0.125, DT - 0.05, DZ1 - 0.05, DZ1 - 0.044, OAK) // drawer case + front
+    cyl(metal, [0.52, DT - 0.088, DZ1 - 0.03], [0.64, DT - 0.088, DZ1 - 0.03], 0.006, '#b08d4f')
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { // turned legs: splayed 4 cm, 3.2 cm at the apron down to 2 cm at the foot
-      const lx = sx * 1.12, lz = sz > 0 ? DZ1 - 0.1 : DZ0 + 0.09
+      const lx = sx * 0.88, lz = sz > 0 ? DZ1 - 0.1 : DZ0 + 0.09
       cyl(plain, [lx, DT - 0.04, lz], [lx + sx * 0.02, FL + 0.36, lz + sz * 0.012], 0.032, OAK)
       cyl(plain, [lx + sx * 0.02, FL + 0.36, lz + sz * 0.012], [lx + sx * 0.04, FL, lz + sz * 0.025], 0.023, OAK)
       blob(lx + sx * 0.04, FL + 0.004, lz + sz * 0.025, 0.3, 0.3, 0.22)
     }
-    const MZ = DZ0 + 0.22, MY = DT + 0.33
-    Bx(plain, 0, DT + 0.008, MZ, 0.24, 0.016, 0.18, '#c9cbcf'); Bx(plain, 0, DT + 0.09, MZ - 0.02, 0.05, 0.17, 0.02, '#c9cbcf') // stand
-    Bx(plain, 0, MY, MZ, 0.72, 0.42, 0.022, '#17181b') // panel
-    Bx(glow, 0, MY + 0.008, MZ + 0.012, 0.69, 0.375, 0.003, '#f6f6f3') // screen: plain white with "Thank you" in black (owner 12/18)
-    if (false as boolean) { // owner 12/18 (later): no words on the screen - seen against the window they read as text on the glass
-      const cv = document.createElement('canvas'); cv.width = 200; cv.height = 48
-      const cx = cv.getContext('2d', { willReadFrequently: true })!
-      cx.font = '600 32px Inter, "Helvetica Neue", Arial, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('Thank you', 100, 25)
-      const d = cx.getImageData(0, 0, 200, 48).data, PX = 0.56 / 200
-      for (let y = 0; y < 48; y++) for (let x = 0, x0 = -1; x <= 200; x++) {
-        const on = x < 200 && d[(y * 200 + x) * 4 + 3] > 110
-        if (on && x0 < 0) x0 = x
-        else if (!on && x0 >= 0) { Bx(glow, ((x0 + x) / 2 - 100) * PX, MY + 0.008 + (24 - y) * PX, MZ + 0.0145, (x - x0) * PX, PX * 1.05, 0.002, '#121212'); x0 = -1 }
+    { // MACBOOK PRO (owner): space-grey unibody, black keyboard well with separate keys, large trackpad, notched display
+      const ALU = '#d6d8dc', EDGE = '#eef0f2', BLK = '#0b0b0d', KEY = '#1c1d21', W = 0.56, D = 0.38, CZ = DZ0 + 0.43, TOP = DT + 0.022
+      Bx(metal, 0, DT + 0.012, CZ, W, 0.02, D, ALU); Bx(plain, 0, DT + 0.002, CZ, W - 0.03, 0.004, D - 0.03, '#9a9ca1') // base + shadow chamfer
+      Bx(metal, 0, DT + 0.019, CZ + D / 2 - 0.004, W - 0.012, 0.006, 0.008, EDGE); Bx(plain, 0, DT + 0.02, CZ + D / 2, 0.09, 0.006, 0.003, '#8b8d92') // front edge + thumb scoop
+      Bx(plain, 0, TOP + 0.0005, CZ - 0.072, 0.47, 0.001, 0.176, '#54565c') // keyboard well
+      for (let r = 0; r < 6; r++) {
+        const fn = r === 0, z = CZ - 0.152 + (fn ? 0 : 0.008 + (r - 1) * 0.031 + 0.012)
+        const widths = r === 5 ? [1, 1, 1, 1.25, 5, 1.25, 1, 1, 1, 1] : r === 4 ? [2.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.3] : Array(14).fill(1)
+        const unit = 0.455 / widths.reduce((q: number, v: number) => q + v, 0)
+        let x = -0.2275
+        for (const w of widths) { Bx(plain, x + (w * unit) / 2, TOP + 0.0025, z, w * unit - 0.005, 0.003, fn ? 0.014 : 0.025, KEY); x += w * unit }
       }
+      for (const sx of [-1, 1]) Bx(plain, sx * 0.2555, TOP + 0.0006, CZ - 0.072, 0.026, 0.001, 0.17, '#a2a4a9') // speaker grilles
+      Bx(plain, 0, TOP + 0.0006, CZ + 0.098, 0.236, 0.001, 0.142, '#a7a9ae'); Bx(metal, 0, TOP + 0.001, CZ + 0.098, 0.23, 0.001, 0.136, '#95989e') // trackpad
+      Sg(metal, [-0.22, TOP, CZ - D / 2 + 0.006], [0.22, TOP, CZ - D / 2 + 0.006], 0.009, '#2b2c30', T.cyl) // hinge
+      const LM = new THREE.Matrix4().makeRotationX(-0.24).setPosition(0, TOP + 0.004, CZ - D / 2 + 0.004), C = L(LM), H = 0.37
+      C.box(metal, 0, H / 2, -0.004, W, H, 0.01, ALU) // lid
+      C.box(plain, 0, H / 2, 0.0015, W - 0.008, H - 0.008, 0.002, BLK) // glass bezel
+      const SW = W - 0.028, SH = H - 0.044, Y0 = 0.028, N = 18
+      const c0 = new THREE.Color('#1d2a6b'), c1 = new THREE.Color('#7a4fc0'), c2 = new THREE.Color('#f0a58a')
+      for (let i = 0; i < N; i++) { // wallpaper: deep blue -> violet -> warm horizon
+        const t = i / (N - 1), col = t < 0.55 ? c2.clone().lerp(c1, t / 0.55) : c1.clone().lerp(c0, (t - 0.55) / 0.45)
+        C.box(glow, 0, Y0 + (i + 0.5) * (SH / N), 0.003, SW, SH / N + 0.0004, 0.001, col)
+      }
+      C.box(plain, 0, Y0 + SH - 0.008, 0.0042, 0.064, 0.017, 0.001, BLK) // notch
+      C.box(plain, 0, Y0 + SH - 0.007, 0.005, 0.007, 0.007, 0.001, '#1d2b3a') // camera
+      C.box(glow, 0, Y0 + 0.02, 0.0042, 0.25, 0.026, 0.001, '#b9a9cf') // dock
+      ;['#3f8cff', '#35c759', '#ff9f0a', '#ff453a', '#ffffff', '#bf5af2', '#64d2ff'].forEach((c, i) => C.box(glow, -0.102 + i * 0.034, Y0 + 0.02, 0.005, 0.02, 0.019, 0.001, c))
     }
-    Bx(plain, -0.02, DT + 0.01, MZ + 0.3, 0.44, 0.018, 0.14, '#e4e4e1'); Bx(plain, 0.36, DT + 0.012, MZ + 0.3, 0.06, 0.024, 0.1, '#e4e4e1') // keyboard, mouse
     Cy(plain, -0.74, DT + 0.07, DZ0 + 0.25, 0.07, 0.14, '#d8cfc0'); for (let i = 0; i < 16; i++) bags.bloom.add(T.plane, xf(-0.74 + Math.cos(i * 2.4) * 0.07, DT + 0.2 + (i % 4) * 0.05, DZ0 + 0.25 + Math.sin(i * 2.4) * 0.07, 0.34, 0.17, 1, i * 2.4, -0.5 + (i % 3) * 0.25, 0.5 - (i % 5) * 0.25), i % 2 ? '#6f9a55' : '#557f45', 1, rect(256, 0, 256, 128, 512, 256))
     Bx(plain, 0.72, DT + 0.02, DZ0 + 0.3, 0.2, 0.04, 0.28, '#d9d3c7', 0.2); Bx(plain, 0.72, DT + 0.055, DZ0 + 0.3, 0.19, 0.03, 0.27, '#8a5a52', 0.35) // books
     { // walnut side chair: round splayed legs, rear posts carrying a curved, raked back rail, side stretchers, an upholstered seat pad
@@ -3254,7 +3267,7 @@ function build() {
       // window light: the wall around the bright opening falls into soft shade, daylight spills over the desk top and the boards
       for (const [x, y, w, h, al] of [[0, 3.35, 6, 1.6, 0.1]]) decal.add(T.plane, xf(x, y, BZ + 0.024, w, h, 1), '#1a1206', al, BLOB)
       decal.add(T.plane, xf(0, FL + 0.027, BZ + 2.3, 5.4, 3.6, 1, 0, -Math.PI / 2), '#fff3dc', 0.1, BLOB)
-      decal.add(T.plane, xf(0, FL + 0.7535, BZ + 0.5, 2.4, 0.8, 1, 0, -Math.PI / 2), '#ffffff', 0.3, BLOB)
+      decal.add(T.plane, xf(0, FL + 0.7535, BZ + 0.5, 1.9, 0.8, 1, 0, -Math.PI / 2), '#ffffff', 0.3, BLOB)
       // floor lamp in the left back corner
       Cy(metal, -4.15, FL + 0.012, BZ + 0.65, 0.16, 0.024, '#3b3a38'); Sg(metal, [-4.15, FL, BZ + 0.65], [-4.15, FL + 1.55, BZ + 0.65], 0.012, '#3b3a38', T.cyl)
       Cy(glow, -4.15, FL + 1.68, BZ + 0.65, 0.2, 0.3, '#f6e7c6'); blob(-4.15, FL + 0.03, BZ + 0.65, 0.5, 0.5, 0.3)
@@ -4982,9 +4995,10 @@ function addCanopyStable(m: THREE.MeshStandardMaterial) {
     s.uniforms.uSwayT = skyUniforms.uTime
     s.vertexShader = 'uniform float uSwayT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { float sp_ = position.x * 0.9 + position.z * 0.7 + position.y * 0.5;
-        transformed.x += 0.045 * sin(uSwayT * 1.3 + sp_) + 0.02 * sin(uSwayT * 2.9 + sp_ * 2.3);
-        transformed.y += 0.02 * sin(uSwayT * 1.7 + sp_ * 1.4);
-        transformed.z += 0.035 * sin(uSwayT * 1.1 + sp_ * 0.8); }`)
+        float sk_ = 1.0 - step(abs(position.x + 0.74), 0.45) * step(abs(position.z + 565.15), 0.45) * step(abs(position.y - 4.0), 0.55); // owner: the potted plant on the desk does not sway
+        transformed.x += sk_ * (0.045 * sin(uSwayT * 1.3 + sp_) + 0.02 * sin(uSwayT * 2.9 + sp_ * 2.3));
+        transformed.y += sk_ * 0.02 * sin(uSwayT * 1.7 + sp_ * 1.4);
+        transformed.z += sk_ * 0.035 * sin(uSwayT * 1.1 + sp_ * 0.8); }`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <alphatest_fragment>', /* glsl */ `
       vec2 csT = ${uv} * vec2(512.0, 256.0);

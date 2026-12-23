@@ -28,3 +28,4 @@ html[lang='ko'] .iv-bio { width: min(24ch, 34vw); }
 .iv-bio, html[lang='ko'] .iv-bio { left: 0; right: 0; top: clamp(72px, 12vh, 140px); bottom: auto; width: min(46ch, 84vw); margin: 0 auto; transform: none; text-align: center; animation: none; opacity: 0; transition: opacity 1s ease .35s; }
 html[lang='ko'] .iv-bio { width: min(34ch, 84vw); }
 .iv[data-phase='bio'] .iv-bio { opacity: 1; }
+

@@ -13,8 +13,8 @@ function detect(): Tier {
 
 export const TIER: Tier = detect()
 export const QUALITY = {
-  dpr: (TIER === 'low' ? [1, 1] : [1, 1.5]) as [number, number],
-  shadowMap: TIER === 'low' ? 512 : 4096,
+  dpr: (TIER === 'low' ? [1, 1] : [1, 1.15]) as [number, number], // owner: smoother on desktops
+  shadowMap: TIER === 'low' ? 512 : 2048,
   shadowRange: TIER === 'low' ? 50 : 60, // half-width (m) of the sun shadow frustum that follows the bike
   shadowRadius: TIER === 'low' ? 1 : 2.5, // PCF softness
   sunIntensity: 2.7,

@@ -9,7 +9,7 @@ export default function LangToggle() {
   const cur = (i18n.resolvedLanguage ?? 'en') as Lang
   const items: [Lang, string][] = [['en', 'EN'], ['ko', 'KR']]
   // the route film and the room ending keep the frame clear; opening the menu brings the switch back
-  const cinema = useStory((s) => s.phase === 'flight' || s.room)
+  const cinema = useStory((s) => (s.phase === 'flight' && !s.works && !s.contact) || s.room)
   const menuOpen = useUi((u) => u.menuOpen)
   if (cinema && !menuOpen) return null
   return (

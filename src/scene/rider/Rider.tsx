@@ -50,7 +50,7 @@ export default function Rider() {
       r.rotation.set(pitch, yaw, bank)
       r.visible = true // story.fp is irrelevant here; the film camera decides
       bike.current.visible = false
-      char.current.visible = film.time >= 0 && film.time < HERO_HIDE_AT
+      char.current.visible = false // owner: the film is first person
       return
     }
     pointAt(journey.current, v.current.p); tangentAt(journey.current, v.current.t)

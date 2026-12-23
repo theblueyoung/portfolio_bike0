@@ -27,8 +27,8 @@ export const story = { phase: 'ride' as Phase, pt: 0, from: 0, v0: 0, dur: 0, u:
  * works: in-flight works carousel (film held at FLIGHT.works, first person, before the cloud whiteout) — separate from the menu `gallery`.
  * cue: legacy field, always null — the left turn after the bridge is automatic (no hold, no gesture cue).
  */
-export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gallery: boolean; works: boolean; cue: 'left' | null }>(() => ({
-  phase: 'ride', walk: false, room: false, gallery: false, works: false, cue: null,
+export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gallery: boolean; works: boolean; contact: boolean; cue: 'left' | null }>(() => ({
+  phase: 'ride', walk: false, room: false, gallery: false, works: false, contact: false, cue: null,
 }))
 
 /**
@@ -40,27 +40,27 @@ export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gal
  *          turn (t36–40); with the `fast` taper the rate is back to exactly 1× at t37 → original home timing
  *  left: legacy (-1 = no hold): the manual left hold is gone, the turn is part of the route
  */
-export const FLIGHT = { works: 1.6, left: -1, fast: [3, 37] as const, rate: 1.26, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.0, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
+export const FLIGHT = { works: 1.6, contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
 /** hot film pacing state: rate = current film speed multiplier; hold = film time being waited at (-1 none); done flags = holds already passed
  *  (leftDone is legacy and always true) */
-export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, leftDone: true, heldAt: 0 }
+export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, contactDone: false, leftDone: true, heldAt: 0 }
 
 /** the cue is always null now; a stale value from an older build / hot reload is cleared */
-const setUi = (works: boolean) => {
+const setUi = (works: boolean, contact = false) => {
   const s = useStory.getState()
-  if (s.works !== works || s.cue !== null) useStory.setState({ works, cue: null })
+  if (s.works !== works || s.contact !== contact || s.cue !== null) useStory.setState({ works, contact, cue: null })
 }
 /** true while the works hold waits for the user (and the arm delay since it began has elapsed: avoids inertial wheel tails skipping it).
  *  'left' is kept for callers' compatibility and is never awaited. */
-export const flightAwaiting = (kind: 'works' | 'left') => {
-  if (kind !== 'works' || story.phase !== 'flight' || !film.active) return false
-  const at = FLIGHT.works
+export const flightAwaiting = (kind: 'works' | 'left' | 'contact') => {
+  if (kind === 'left' || story.phase !== 'flight' || !film.active) return false
+  const at = FLIGHT[kind]
   return flight.hold === at && film.time >= at - 1e-3 && performance.now() - flight.heldAt > FLIGHT.armMs
 }
 /** user released the works hold (fresh forward input in the carousel): the film continues from the same time. 'left' is a no-op (false). */
-export function releaseFlight(kind: 'works' | 'left') {
+export function releaseFlight(kind: 'works' | 'left' | 'contact') {
   if (!flightAwaiting(kind)) return false
-  flight.worksDone = true
+  if (kind === 'contact') flight.contactDone = true; else flight.worksDone = true
   flight.hold = -1; flight.ramp = 0 // accelerates smoothly from rest
   setUi(false)
   return true
@@ -68,6 +68,7 @@ export function releaseFlight(kind: 'works' | 'left') {
 function resetFlight(time: number) {
   flight.ramp = 1; flight.rate = 1; flight.hold = -1; flight.heldAt = 0
   flight.worksDone = time > FLIGHT.works + 1e-3
+  flight.contactDone = time > FLIGHT.contact + 1e-3
   flight.leftDone = true
   setUi(false)
 }
@@ -92,6 +93,12 @@ let walkT0 = -1, walkTimer = 0
 const endWalk = () => { clearTimeout(walkTimer); useStory.setState({ walk: false }) }
 /** seconds since the ride started (-1 before; 99 with reduced motion = no walk) */
 export const walkElapsed = () => (walkT0 < 0 ? -1 : useUi.getState().reduced ? 99 : (performance.now() - walkT0) / 1000)
+/** About → scroll on: the lens drops back into the rider's eyes and pulls out behind them again (first person → third person) */
+export const replayWalk = () => {
+  if (useUi.getState().reduced || walkT0 < 0) return
+  clearTimeout(walkTimer); walkT0 = performance.now()
+  useStory.setState({ walk: true }); walkTimer = window.setTimeout(endWalk, WALK_LOCK_S * 1000)
+}
 export const skipWalk = () => { if (useStory.getState().walk) { walkT0 = performance.now() - WALK_LOCK_S * 1000; endWalk() } } // menu jump / Skip: camera still eases out
 useUi.subscribe((s) => {
   if (s.started && walkT0 < 0) {
@@ -102,6 +109,9 @@ useUi.subscribe((s) => {
 
 // ---------- scripted beats
 const sm = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+
+/** 0..1: how much to brighten the exposure, from the run into the gate until the clouds have passed */
+export const gateLight = () => story.phase === 'pass' ? sm(story.pt / 1.5) : film.active ? 1 - sm((film.time - 7.4) / 3) : 0
 
 export const camMode = (): 'fp' | null =>
   story.phase === 'pass' || story.phase === 'gallery' || story.phase === 'contact' ? 'fp' : null
@@ -140,6 +150,22 @@ export function skipToEnd() {
   journey.impulse = 0; journey.velocity = 0; journey.fast = true; journey.target = T_END
 }
 
+/** menu → Contact: cut (under the veil) to just before the bridge stop */
+export function goContact() {
+  const ui = useUi.getState()
+  if (!ui.started) ui.setStarted(true)
+  if (!ui.scrolled) ui.setScrolled()
+  skipWalk()
+  journey.fast = false; journey.target = STORY.tPass
+  enterFilm(FLIGHT.contact - 0.6)
+}
+/** menu → About: the scene needs the rider, so a running film is left for the start of the road */
+export function leaveFilm() {
+  if (!film.active) return
+  exitFilm(); setPhase('ride')
+  journey.fast = false; journey.current = journey.target = 0.004
+}
+
 /** legacy GateGallery hand-over (the gallery is no longer a scripted stop) */
 export function startFlight() { if (story.phase === 'gallery') enterFilm(0) }
 export function closeContact() { if (story.phase === 'contact') setPhase('done') }
@@ -151,7 +177,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
  */
 function advanceFilm(dt: number) {
   const t = film.time
-  const next = !flight.worksDone && t <= FLIGHT.works + 1e-3 ? FLIGHT.works : -1
+  const next = !flight.worksDone && t <= FLIGHT.works + 1e-3 ? FLIGHT.works : !flight.contactDone && t <= FLIGHT.contact + 1e-3 ? FLIGHT.contact : -1
   if (flight.hold >= 0) { film.time = flight.hold; flight.rate = 0; return } // waiting for the user
   const [a, b] = FLIGHT.fast
   const [s0, s1, e0, e1] = FLIGHT.sydney
@@ -162,15 +188,16 @@ function advanceFilm(dt: number) {
   flight.ramp = Math.min(1, flight.ramp + dt / FLIGHT.accel)
   const settle = 1 + sm((t - 33.5) / 1) * (1 - sm((t - 41.5) / 1.5)) // owner 12/18 (later): the left turn into Glebe runs twice as fast // owner 12/18: the hero eases almost to a stop while the camera travels over them into first person
   const land = 1 + sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/18: the descent onto Bondi takes half as long
-  let r = (cruise + glebe + sea) * settle * land * Math.max(0.04, sm(flight.ramp))
+  const takeoff = 0.5 + 0.5 * sm((t - 7.4) / 2.5) // owner: the rise from the gate into the clouds runs at half speed
+  let r = (cruise + glebe + sea) * takeoff * settle * land * Math.max(0.04, sm(flight.ramp))
   if (next >= 0) {
     const left = next - t
     if (left <= 1e-3) {
       film.time = next; flight.hold = next; flight.heldAt = performance.now(); flight.rate = 0
-      setUi(true)
+      setUi(next === FLIGHT.works, next === FLIGHT.contact)
       return
     }
-    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / FLIGHT.approach))))
+    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 3.2 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
   }
   flight.rate = r
   film.time = Math.min(next >= 0 ? next : FILM_END, t + dt * r)
@@ -202,9 +229,9 @@ export function stepStory(dt: number, reduced: boolean) {
     case 'ride':
       if (!journey.fast && journey.current >= STORY.tApproach && journey.velocity > 0) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
-        const v0 = journey.velocity * speedMul(journey.current), v1 = FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
+        const v0 = journey.velocity * speedMul(journey.current), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
         story.from = journey.current; story.v0 = v0
-        story.dur = Math.min(7, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
+        story.dur = Math.min(10, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
         setPhase('pass')
       }
       break
@@ -221,7 +248,7 @@ export function stepStory(dt: number, reduced: boolean) {
       break
     case 'pass': { // cubic Hermite: starts at the rider's speed, ends rolling at FILM_START_SPEED (the film continues from it)
       const D = story.dur || STORY.pass, u = Math.min(1, story.pt / D), u2 = u * u, u3 = u2 * u
-      drive((2 * u3 - 3 * u2 + 1) * story.from + (u3 - 2 * u2 + u) * D * story.v0 + (-2 * u3 + 3 * u2) * STORY.tPass + (u3 - u2) * D * (FILM_START_SPEED / LENGTH))
+      drive((2 * u3 - 3 * u2 + 1) * story.from + (u3 - 2 * u2 + u) * D * story.v0 + (-2 * u3 + 3 * u2) * STORY.tPass + (u3 - u2) * D * (0.5 * FILM_START_SPEED / LENGTH))
       wash = sm((story.pt - (D - STORY.swapVeil)) / STORY.swapVeil) // white just as the world swaps for the film
       if (u >= 1) { hold(STORY.tPass); enterFilm(0, false) }
       break

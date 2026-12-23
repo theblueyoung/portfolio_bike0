@@ -28,3 +28,4 @@ assets/**/_private/
 /public/models/private/
 /docs/art/
 /scripts/blender/private/
+.vercel

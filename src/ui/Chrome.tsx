@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CHAPTERS } from '../data/chapters'
 import { useUi } from '../store/journey'
 import { go } from '../hooks/useHash'
-import { SECTION_IDS } from './Sections'
 import { jumpTo } from './nav'
-import { openGallery, useStory, WALK_LOCK_S } from '../store/story'
+import { openGallery, closeGallery, goContact, leaveFilm, useStory, WALK_LOCK_S } from '../store/story'
 
-const pad = (i: number) => String(i + 1).padStart(2, '0')
+const NAV: [string, string, () => void][] = [
+  ['home', 'M3 11.5 12 4l9 7.5M6 10v10h12V10M10 20v-6h4v6', () => jumpTo(0.004)],
+  ['about', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.8-4 3.8-5.5 7.5-5.5s6.700 1.500 7.500 5.500', () => { leaveFilm(); const u = useUi.getState(); if (!u.started) u.setStarted(true); go('#about') }],
+  ['projects', 'M12 2.5c3 2.2 4.5 5.6 4 9.5l-2 3h-4l-2-3c-.5-3.9 1-7.3 4-9.5zM12 8.2v.1M8 12.5 5 16l3.5-.7M16 12.5l3 3.5-3.5-.7M10 17.5 12 21.5l2-4', openGallery],
+  ['contact', 'M3 6h18v12H3zM3.500 7 12 13.500 20.500 7', goContact],
+]
 
 /** Always-on chrome (from the moment loading ends, intro included): top-centre SCROLL cue + top-right hamburger menu. */
 export default function Chrome() {
-  const { t } = useTranslation(['ui', 'chapters', 'content'])
-  const chapter = useUi((u) => u.chapter)
-  const started = useUi((u) => u.started)
+  const { t } = useTranslation('ui')
   const scrolled = useUi((u) => u.scrolled)
   const [steerCue, setSteerCue] = useState(false) // shown for a few seconds once riding starts, then gone for good
   useEffect(() => { if (!scrolled) return; const a = setTimeout(() => setSteerCue(true), (WALK_LOCK_S + 1) * 1000), b = setTimeout(() => setSteerCue(false), (WALK_LOCK_S + 7) * 1000); return () => { clearTimeout(a); clearTimeout(b) } }, [scrolled])
@@ -41,29 +42,19 @@ export default function Chrome() {
       )}
       {false && steerCue && riding && <div className="scroll-cue steer-cue" role="note">{t(matchMedia('(hover: none)').matches ? 'ui:steerCueTouch' : 'ui:steerCue')}</div>}
       <button ref={burger} className={'burger' + (open ? ' on' : '')} aria-label={t('ui:menu')} aria-expanded={open} aria-controls="main-menu" onClick={() => setOpen(!open)}>
-        <span /><span /><span />
+        <span /><span /><span /><small>{t('ui:menu')}</small>
       </button>
       {open && (
-        <div className="menu-scrim" onClick={close}>
-          <nav id="main-menu" className="menu" aria-label={t('ui:menuTitle')} onClick={(e) => e.stopPropagation()}>
-            <h3>{t('ui:chapters')}</h3>
-            <ol>
-              {CHAPTERS.map((ch, i) => (
-                <li key={ch.id}>
-                  <button ref={i === 0 ? first : undefined} className={started && i === chapter ? 'on' : ''} onClick={() => { jumpTo(ch.start + 0.004); close() }}>
-                    <b>{pad(i)}</b><span className="mt">{t(`chapters:${ch.id}.title`)}<small>{t(`chapters:${ch.id}.place`)}</small></span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <h3>{t('ui:portfolio')}</h3>
-            <div className="menu-links">
-              {SECTION_IDS.map((id) => <button key={id} className="ghost" onClick={() => { close(); go('#' + id) }}>{t(`content:${id}.title`)}</button>)}
-              <button className="ghost on" onClick={() => { close(); go('#works') }}>{t('ui:works')}</button>
-              <button className="ghost" onClick={() => { close(); openGallery() }}>{t('gate:gallery')}</button>
-            </div>
-          </nav>
-        </div>
+        <nav id="main-menu" className="nm" aria-label={t('ui:menu')} onClick={close}>
+          <div className="nm-row" onClick={(e) => e.stopPropagation()}>
+            {NAV.map(([k, icon, run], i) => (
+              <button key={k} ref={i === 0 ? first : undefined} className="nm-item" onClick={() => { closeGallery(); close(); run() }}>
+                <span><svg viewBox="0 0 24 24" aria-hidden><path d={icon} /></svg></span>{t(`ui:nav.${k}`)}
+              </button>
+            ))}
+            <button className="nm-item nm-back" aria-label={t('ui:nav.back')} onClick={close}><span aria-hidden>←</span></button>
+          </div>
+        </nav>
       )}
     </>
   )

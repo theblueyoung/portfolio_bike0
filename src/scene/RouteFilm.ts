@@ -49,7 +49,7 @@ function turnKeys(): [number, number, number, number][] {
 /** [s, x, y, z] in cinema-local metres (hero position; the camera follows in third person, then sits at the hero's eyes from Glebe on). */
 const KEYS: [number, number, number, number][] = [
   // owner 12/18: the run-in to Bondi is half as long (242 m -> 121 m). The film starts 121 m further in; Seoul is swapped out at t0, so the offset is never seen.
-  [0, 0, 1.6, -121], [4.5, 0, 40, -163.5], [9, 0, 21, -206],
+  [0, 0, 1.6, -121], [4.5, 0, 40, -163.5], // owner: one continuous glide from the top down to Bondi (no middle key)
   [16, 0, 8, -242], // Bondi beach — from here dead straight on x=0 heading -Z at a constant 12.9 m per film second
   [21, 0, 8, -306.5], // (+ operaLift: elevated photo reveal, Opera House at x=-40 z=-393 ahead-left, the arch centred behind)
   [26, 0, 8, -371], // start of the descent; the sails pass 40 m off the line at t≈27.7
@@ -95,7 +95,7 @@ export function filmLocal(time: number, out: THREE.Vector3) { return out.set(axi
 export function heroAt(time: number, out: THREE.Vector3): THREE.Vector3 { return filmLocal(time, out).add(FILM_ORIGIN) }
 
 /** third-person weight: hard 0 → 1 at the cloud cut, eases back to 0 (first person) entering Glebe */
-export const filmThirdW = (time: number) => (time < FILM_CUT[0] ? 0 : 1 - THREE.MathUtils.smoothstep(time, FILM_FP_BACK[0], FILM_FP_BACK[1]))
+export const filmThirdW = (_time: number) => 0 // owner: first person all the way - no rider after the clouds (was third person between FILM_CUT[0] and FILM_FP_BACK)
 
 const sm = THREE.MathUtils.smoothstep
 /** white cloud veil 0..1 (Hud overlay): world→film swap at 0 s, and both camera cuts inside the cloud layer */
@@ -185,7 +185,7 @@ export function filmCamera(time: number, pos: THREE.Vector3, look: THREE.Vector3
     }
     tp_.copy(a_).addScaledVector(f_, -TP.back).add(d_.set(-f_.z, 0, f_.x).multiplyScalar(TP.right)); tp_.y += TP.up
     // down onto Bondi, eased to a shallower look for the Opera / arch photo, level by the sails, then up at the bridge so it fills the frame
-    const down = 1.1 * sm(t, 10, 15) // owner 12/18: one steady gaze from Bondi on (the old down / level / up-at-the-bridge sequence made viewers dizzy)
+    const down = 1.1 * sm(t, 4.5, 16) // owner 12/18: one steady gaze from Bondi on (the old down / level / up-at-the-bridge sequence made viewers dizzy)
     tl_.copy(a_).addScaledVector(f_, 6); tl_.y = a_.y + 0.9 + clamp((b_.y - a_.y) * 1.2, -3, 3) - down
   }
   if (w < 1) { // first person: take-off before the cloud cut, then Glebe → the room

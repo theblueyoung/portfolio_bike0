@@ -29,5 +29,22 @@
   "steerCueTouch": "Drag sideways to steer",
   "coverAlt": "{{title}} — cover image",
   "galleryAlt": "{{title}} — image {{n}} of {{total}}",
-  "newTab": "(opens in a new tab)"
+  "newTab": "(opens in a new tab)",
+  "nav": {
+    "home": "Home",
+    "about": "About",
+    "projects": "Projects",
+    "contact": "Contact",
+    "back": "Back"
+  },
+  "contactView": {
+    "title": "GET IN TOUCH",
+    "mail": "Contact me",
+    "social": "Find me online",
+    "credits": "Credits",
+    "mailSoon": "Email: coming soon",
+    "socialSoon": "Social links: coming soon",
+    "creditsText": "Design and build: Yooyoung Jeon · React and three.js · Inter and Pretendard",
+    "go": "Scroll down to ride on"
+  }
 }

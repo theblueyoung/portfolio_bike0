@@ -9,11 +9,14 @@ import { snapShadowCentre } from './shadowSnap'
 import { inspection, rideInput } from '../hooks/useInput'
 import { stepStance, restBlend } from './rider/motion'
 import { speedMul, pointAt, tangentAt, rightOf, UP, SPEED_SCALE, T_END, tAtZ, zMap, RIVER, LENGTH } from './path'
-import { story, STORY, stepStory, camMode, walkElapsed, storyFree, WALK_LOCK_S } from '../store/story'
+import { story, STORY, stepStory, camMode, walkElapsed, storyFree, WALK_LOCK_S, gateLight } from '../store/story'
 import { film, filmCamera, filmVeil, heroAt, FILM_CUT, FILM_SEEK } from './RouteFilm'
 import { skyUniforms } from './Sky'
+import { pointer } from '../store/pointer'
 import { facadeUniforms, groundMaterial, SUN_DIR } from './materials'
 import { INTRO } from '../config/intro'
+
+const about = { w: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Vector3(), tg: new THREE.Vector3(), rt: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() }
 
 /** Intro blend (1 = opening shot, 0 = ride camera), tweened by GSAP on Start. */
 export const intro = { mix: 1 }
@@ -24,6 +27,7 @@ const CRANE = { dist: 12, height: 9.6, ahead: 7, lookY: -0.8, ramp: 36 }
 
 const V_MAX = 0.05 * SPEED_SCALE // progress/s — constant world speed (~40 units/s) regardless of path length
 const STOP_ZONE = 0.04 // progress distance before the final stop where the bike eases to a halt
+const RIDE_BOOST = 1.2 // owner: ride 20% faster
 const FRICTION = 2.4 // 1/s exponential decay of velocity when input stops
 const REDUCED_EASE = 8 // 1/s: Reduced Motion eases to the input's distance and rests, no glide
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
@@ -119,13 +123,14 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
       // (floor: legacy: past the transition window there is no rolling back
       const room = Math.max(0, end - journey.current)
       if (v > 0) v = Math.min(v, (room * vmax) / STOP_ZONE)
-      let pos = journey.current + v * speedMul(journey.current) * dt // empty stretches are ridden faster (landmark zones stay at the base pace)
+      let pos = journey.current + v * RIDE_BOOST * speedMul(journey.current) * dt // empty stretches are ridden faster (landmark zones stay at the base pace)
       if (pos <= floor) { pos = floor; if (v < 0) v = 0 } else if (pos >= end - 1e-5) { pos = end; if (v > 0) v = 0 }
       journey.current = pos; journey.velocity = v
       }
     }
     s.last = journey.current
     stepStory(film.active ? Math.min(raw, FILM_DT_MAX) : dt, reduced) // film: real time (≤ 0.25 s/frame); free ride: physics cap
+    gl.toneMappingExposure = 1.15 + 0.55 * gateLight() // owner: the gate and cloud climb were too dark
     if (!journey.fast) journey.target = journey.current
 
     stepStance(dt, vmax, started && intro.mix < 0.02 && walkElapsed() >= WALK_LOCK_S, reduced) // no waiting stance while the character is still walking to the bike
@@ -262,18 +267,6 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
       s.pos.lerp(s.walkPos, walkW); s.look.lerp(s.walkLook, walkW); s.pos.addScaledVector(UP, Math.sin(Math.PI * walkW) * 0.5)
       if (s.pos.distanceTo(s.walkPos) < FP_NEAR) story.fp = true // rider hidden until the lens has cleared the head, then rises into frame from below
     }
-    if (false as boolean) {
-      // Walker starts 1.9 m left / 3.2 m behind the bike and reaches it at WALK_LOCK_S. Frame both from the left side, then swing round to the rear.
-      rightOf(s.st, s.dir).negate() // left of travel
-      const wk = THREE.MathUtils.smoothstep(walkEl, 1.5, WALK_LOCK_S) // 0 = start of walk, 1 = mounted
-      const fit = (w: number) => w / (2 * Math.tan(21 * Math.PI / 180) * aspect) // distance at which width w fits the 42° lens (portrait gets pulled back)
-      const wd = Math.min(20, Math.max(THREE.MathUtils.lerp(9, 6.5, wk), fit(THREE.MathUtils.lerp(7.5, 4.5, wk))))
-      const ph = THREE.MathUtils.lerp(1.3, 0.2, wk) // 0 = directly behind, π/2 = from the left
-      s.walkLook.copy(s.p).addScaledVector(s.dir, 0.95 * (1 - wk)).addScaledVector(s.st, -1.6 * (1 - wk)).addScaledVector(UP, 1.0)
-      s.walkPos.copy(s.walkLook).addScaledVector(s.st, -wd * Math.cos(ph)).addScaledVector(s.dir, wd * Math.sin(ph)).addScaledVector(UP, THREE.MathUtils.lerp(1.0, 1.6, wk))
-      s.pos.lerp(s.walkPos, walkW)
-      s.look.lerp(s.walkLook, walkW)
-    }
     inspection.ready = started && m < 0.001 && !journey.fast && storyFree() && restBlend() > 0.01 && Math.abs(journey.velocity) < vmax * 0.03
     if (!inspection.ready) inspection.active = false
     const ease = reduced ? 1 : damp(7, dt)
@@ -329,6 +322,19 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
       const sc = sun.current.shadow.camera, c = snapShadowCentre(s.p, SUN_DIR, (sc.right - sc.left) / sun.current.shadow.mapSize.x, _snap) // texel-snapped: no shadow shimmer
       sun.current.position.copy(c).addScaledVector(SUN_DIR, 90)
       sun.current.target.position.copy(c); sun.current.target.updateMatrixWorld()
+    }
+    // owner: About is a scene of its own - round to the rider's front quarter, following the mouse a little
+    {
+      about.w += ((location.hash === '#about' && !film.active ? 1 : 0) - about.w) * (reduced ? 1 : damp(location.hash === '#about' ? 2.2 : 10, dt))
+      if (about.w > 1e-3) {
+        const t = journey.current, tg = tangentAt(t, about.tg), rt = rightOf(tg, about.rt), c = pointAt(t, about.c).addScaledVector(rt, steer.lat)
+        const narrow = innerWidth < innerHeight
+        about.pos.copy(c).addScaledVector(tg, narrow ? 5.2 : 3.6).addScaledVector(rt, 1.5 + pointer.x * 0.35); about.pos.y += 1.55 + pointer.y * 0.2
+        about.look.copy(c).addScaledVector(rt, narrow ? 0 : 1.25); about.look.y += narrow ? 0.5 : 1.0
+        about.m.lookAt(about.pos, about.look, UP); about.q.setFromRotationMatrix(about.m)
+        const w = THREE.MathUtils.smoothstep(about.w, 0, 1)
+        camera.position.lerp(about.pos, w); camera.quaternion.slerp(about.q, w)
+      }
     }
     // debug-only free camera for art-direction screenshots: window.__shot = { pos, look, fov }
     const shot = (window as unknown as { __shot?: { pos: number[]; look: number[]; fov?: number } }).__shot

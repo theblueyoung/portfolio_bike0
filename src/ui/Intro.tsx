@@ -18,7 +18,6 @@ i18n.addResourceBundle('ko', 'intro', {
 }, true, false)
 
 type Phase = 'idle' | 'wait' | 'bio' | 'done'
-const AUTO_START_MS = 1700 // loading fade (~0.7 s) + the name alone in the centre for about a second, then the rider appears // owner 12/18: the ride opens by itself once the white loading screen lifts
 
 export default function Intro() {
   const { t } = useTranslation(['intro', 'ui'])
@@ -26,12 +25,6 @@ export default function Intro() {
   const reduced = useUi((u) => u.reduced)
   const warm = useLoaded()
   const [phase, setPhase] = useState<Phase>('idle')
-
-  useEffect(() => { // no scroll needed: the rider appears on their own while the name rises to the top
-    if (!warm || started) return
-    const id = setTimeout(() => { const u = useUi.getState(); if (!u.started) u.setStarted(true) }, AUTO_START_MS)
-    return () => clearTimeout(id)
-  }, [warm, started])
 
   useEffect(() => {
     if (!started) { setPhase('idle'); return }
@@ -42,7 +35,7 @@ export default function Intro() {
     return () => clearInterval(b)
   }, [started, reduced])
 
-  if (!warm || phase === 'done' || (started && reduced)) return null
+  if (!warm || started || phase === 'done') return null
   return (
     <div className={`iv${reduced ? ' iv-reduced' : ''}`} data-phase={phase}>
       {(

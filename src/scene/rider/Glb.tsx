@@ -8,6 +8,7 @@ import { crankAngle, restBlend, wheelAngle } from './motion'
 
 import { MODELS } from '../../config/models'
 import { film } from '../RouteFilm'
+import { pointer, lookActive } from '../../store/pointer'
 
 // ======================================================================================================================
 // Hero flight pose (RouteFilm). One original prone "flying hero" pose shared by the GLB rig and the placeholder:
@@ -210,7 +211,7 @@ export const PEDAL_CLIP = 'Pedal'
 /** Optional clip `Stop`: one pose (waiting, one foot down). Cross-faded against `Pedal` by the stance blend; without it the legs just keep scrubbing `Pedal`. */
 export const STOP_CLIP = 'Stop'
 export const WALK_CLIP = 'WalkMount'
-const NO_WALK = true // owner 12/18: the rider starts on the bike; the walk-to-bike beat is off
+const NO_WALK = true // owner 12/18: the rider starts on the bike; the walk-to-bike beat is off (owner 12/24: the staged walk was tried and dropped)
 const WALK_AT = 2, WALK_LEN = 6 // seconds after `started`
 export function pickPedalClip(clips: THREE.AnimationClip[]) { return clips.find((c) => c.name === PEDAL_CLIP) ?? clips.find((c) => c.name !== WALK_CLIP) }
 
@@ -316,6 +317,36 @@ function seatNeck(obj: THREE.Object3D): (() => void) | undefined {
   return () => { if (!bone.position.equals(last)) last.copy(bone.position.add(off)) }
 }
 
+/** owner: before the ride (and on About) the character turns head and shoulders toward the mouse */
+function useLookAtPointer(obj: THREE.Object3D) {
+  const bones = useMemo(() => ([['neck_01', 0.4], ['head', 0.75]] as const).flatMap(([n, k]) => {
+    let b: THREE.Object3D | undefined
+    obj.traverse((o) => { if (!b && (o as THREE.Bone).isBone && boneName(o) === n) b = o })
+    return b ? [{ b, k, base: new THREE.Quaternion(), out: new THREE.Quaternion(NaN, 0, 0, 0) }] : []
+  }), [obj])
+  const s = useRef({ yaw: 0, pitch: 0 })
+  const q = useMemo(() => ({ d: new THREE.Quaternion(), p: new THREE.Quaternion(), r: new THREE.Quaternion(), f: new THREE.Vector3(), c: new THREE.Vector3() }), [])
+  useFrame(({ camera }, dt) => {
+    const on = lookActive(), k = 1 - Math.exp(-5 * Math.min(dt, 0.1))
+    obj.getWorldQuaternion(q.r)
+    const facing = q.f.set(0, 0, -1).applyQuaternion(q.r).dot(camera.getWorldDirection(q.c)) < 0 ? -1 : 1 // camera in front: left and right swap
+    s.current.yaw += ((on ? -pointer.x * 1.25 * facing : 0) - s.current.yaw) * k
+    s.current.pitch += ((on ? pointer.y * 0.45 * facing : 0) - s.current.pitch) * k
+    if (!on && Math.abs(s.current.yaw) < 1e-3 && Math.abs(s.current.pitch) < 1e-3) return
+    camera.getWorldQuaternion(q.r)
+    for (const h of bones) {
+      if (h.b.quaternion.equals(h.out)) h.b.quaternion.copy(h.base); else h.base.copy(h.b.quaternion) // nothing rewrote the bone: don't stack
+      q.d.setFromAxisAngle(UP_Y, s.current.yaw * h.k)
+      q.p.setFromAxisAngle(RIGHT_X.set(1, 0, 0).applyQuaternion(q.r), s.current.pitch * h.k)
+      q.d.multiply(q.p) // world-space turn
+      h.b.parent!.getWorldQuaternion(q.p)
+      h.b.quaternion.premultiply(q.p).premultiply(q.d).premultiply(q.p.invert())
+      h.out.copy(h.b.quaternion)
+    }
+  })
+}
+const UP_Y = new THREE.Vector3(0, 1, 0), RIGHT_X = new THREE.Vector3()
+
 export function GlbCharacter({ path }: { path: string }) {
   const { scene, animations } = useGLTF(url(path))
   // SkeletonUtils.clone rebinds SkinnedMesh to the cloned bones (plain scene.clone keeps pointing at the original skeleton)
@@ -376,6 +407,7 @@ export function GlbCharacter({ path }: { path: string }) {
   })
   const neckSeat = useMemo(() => seatNeck(obj), [obj])
   useFrame(() => neckSeat?.()) // registered last: runs after the mixer / hero rig above
+  useLookAtPointer(obj)
   return <primitive object={obj} />
 }
 

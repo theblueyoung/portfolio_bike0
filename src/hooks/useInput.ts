@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { journey, LAT_MAX, steer, useUi } from '../store/journey'
 import { SPEED_SCALE } from '../scene/path'
 import { isOverlayTarget } from '../ui/a11y'
+import { go } from './useHash'
 import { inputLocked, story, flight, flightAwaiting, releaseFlight } from '../store/story'
 
 /** PM-FLIGHT: thresholds for the post-bridge left gesture (and its forward alternative). Only gestures begun after the hold count (no inertial tails). */
@@ -111,7 +112,7 @@ export function useInput(enabled: boolean) {
     const push = (dv: number) => {
       stopFeed() // any new input takes over from a running flick
       const ui = useUi.getState()
-      if (!ui.started) { if (dv <= 0) return; ui.setStarted(true) } // intro: only a forward (down / swipe up / ↓) input starts the ride
+      if (!ui.started) { if (dv <= 0) return; ui.setStarted(true); go('#about'); return } // intro (first person, nobody in view): the first forward input brings in the bike + the About card; scrolling on from there starts the ride
       if (!useUi.getState().scrolled) useUi.getState().setScrolled()
       if (inputLocked()) return // intro walk (8 s) and scripted beats: no riding
       if (journey.fast) { journey.fast = false; journey.velocity = 0 } // user input cancels Skip

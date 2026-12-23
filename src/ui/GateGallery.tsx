@@ -161,6 +161,7 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
   return (
     <section ref={root} className={inFlight ? 'gg gg-flight' : 'gg'} aria-label={t('title')} lang={lang}>
       {inFlight && <div className="gg-clouds" aria-hidden><i /><i /><i /><i /><i /></div>}
+      <div className="gg-sky" aria-hidden><i /><i /><i /></div>
       <header className="gg-head">
         <h2>{t('title')}</h2>
         <span className="gg-count" aria-live="polite">{String(Math.min(active + 1, list.length)).padStart(2, '0')} {t('of')} {String(list.length).padStart(2, '0')}</span>
@@ -171,14 +172,17 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDragStart={(e) => e.preventDefault()}>
         {list.map((p, i) => (
           <button key={p.id} className={`gg-card${i === active ? ' on' : ''}`} onClick={() => openCard(p.id)} aria-label={`${L(p).title} — ${t('open')}`}>
-            <img className="gg-cover" src={asset(p.cover)} alt="" draggable={false} />
-            <span className="gg-badge">{t('preview')}</span>
-            <span className="gg-meta">
-              <span className="gg-eyebrow">{String(i + 1).padStart(2, '0')} · {p.category}</span>
-              <strong>{L(p).title}</strong>
-              <span className="gg-sum">{L(p).summary}</span>
-              <span className="gg-open">{t('open')} →</span>
+            <span className="gg-panel">
+              <img className="gg-cover" src={asset(p.cover)} alt="" draggable={false} />
+              <strong className="gg-name">{L(p).title}</strong>
+              <span className="gg-meta">
+                <span className="gg-eyebrow">{String(i + 1).padStart(2, '0')} · {p.category}</span>
+                <strong>{L(p).title}</strong>
+                <span className="gg-sum">{L(p).summary}</span>
+                <span className="gg-tags">{p.tags.slice(0, 3).map((g) => <i key={g}>{g}</i>)}</span>
+              </span>
             </span>
+            <span className="gg-rocket" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 2.5c3 2.2 4.5 5.6 4 9.5l-2 3h-4l-2-3c-.5-3.9 1-7.3 4-9.5zM12 8.2v.1M8 12.5 5 16l3.5-.7M16 12.5l3 3.5-3.5-.7M10 17.5 12 21.5l2-4" /></svg></span>
           </button>
         ))}
         <div className="gg-end">

@@ -10,7 +10,7 @@ const D = 146.25
 const W = 1.85, X = -(4.5 + W / 2), LEN = 4.6, FRONT = LEN / 2
 const HEAD_H = 1.25, ROOF_Y = 2.55
 const GREEN = '#00a84d', INK = '#17211c'
-const FONT = "'Inter Variable', 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
+const FONT = "'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
 
 // Fixed bilingual signage artwork (like the real station), so it is not switched by i18n.
 function paint(canvas: HTMLCanvasElement) {
