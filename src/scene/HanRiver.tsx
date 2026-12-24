@@ -52,8 +52,8 @@ function shoreLawn(near = false) {
     sh.fragmentShader = 'varying float shY;\n' + sh.fragmentShader.replace('diffuseColor.rgb = lawn;', `diffuseColor.rgb = lawn;
       { float n = vnoise21(site * .035) * 2.6 + vnoise21(site * .16) * .9 + vnoise21(site * .7) * .25, h = shY - (${WATER_Y.toFixed(1)});
         vec3 reed = vec3(.52, .50, .30) * (.8 + .4 * vnoise21(site * 2.5)), mud = vec3(.27, .25, .19) * (.85 + .3 * vnoise21(site * 1.3));
-        diffuseColor.rgb = mix(diffuseColor.rgb, reed, (1. - smoothstep(.6 + n * .4, 1.8 + n * .8, h)) * .7); // low on the slope only: the top stays lawn green and joins the park lawns
-        diffuseColor.rgb = mix(diffuseColor.rgb, mud, 1. - smoothstep(.05 + n * .4, .5 + n * .8, h)); }`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, reed, 0.); // low on the slope only: the top stays lawn green and joins the park lawns
+        diffuseColor.rgb = mix(diffuseColor.rgb, mud, 0.); // owner 12/24: no reed / mud bands on the banks }`)
   }
   return m
 }

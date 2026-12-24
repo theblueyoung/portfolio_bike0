@@ -17,7 +17,7 @@ export const WALK_LOCK_S = 3.4 // owner 12/18: no walk; the opening is a first-p
 export const STORY = {
   tStop: T_STOP, tPass: T_PASS, tLand: tAtZ(-1345), // legacy stop 10 m before the gate centre; the pass ends 10 m past it (= film origin)
   tAuto: Math.max(tAtWorldZ(RIVER.zSouth), tAtWorldZ(RIVER.zNorth)), // owner 12/24: from the end of the Han bridge the rider rides by itself (first person) up to the gate
-  tApproach: T_STOP - 100 / LENGTH, // the rolling first-person approach starts ~120 m before the gate (≈5 s of easing from full speed)
+  tApproach: T_STOP - 70 / LENGTH, // the rolling first-person approach starts ~120 m before the gate (≈5 s of easing from full speed)
   floor: SYD_T[1], // legacy: after the old flight the bike could not roll back into the transition window
   stopHold: 0.9, pass: 4.2, swapVeil: 0.45, gather: 2.4, fly: 8.5, land: 1.8, hover: 1.2, height: 26,
 }
@@ -248,12 +248,12 @@ export function stepStory(dt: number, reduced: boolean) {
     case 'ride':
       if (!journey.fast && !reduced && journey.current >= STORY.tAuto) { // automatic ride, eased up from the current speed
         if (!story.auto) { story.auto = true; autoV = Math.max(0, journey.velocity * speedMul(journey.current)) } // starts at the speed it is already travelling: no sudden slow-down
-        autoV += (AUTO_V - autoV) * (1 - Math.exp(-1.2 * dt))
+        autoV += (AUTO_V * (1 - 0.5 * sm((journey.current - (STORY.tApproach - 40 / LENGTH)) / (40 / LENGTH))) - autoV) * (1 - Math.exp(-3 * dt)) // owner 12/24: eases to half speed before the gate
         drive(journey.current + autoV * dt)
       } else if (story.auto && journey.current < STORY.tAuto - 0.002) story.auto = false
       if (!journey.fast && journey.current >= STORY.tApproach && journey.velocity > 0) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
-        const v0 = Math.max(journey.velocity * speedMul(journey.current), 24 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
+        const v0 = story.auto ? Math.max(journey.velocity, 12 / LENGTH) : Math.max(journey.velocity * speedMul(journey.current), 12 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
         story.from = journey.current; story.v0 = v0
         story.dur = Math.min(60, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
         setPhase('pass')

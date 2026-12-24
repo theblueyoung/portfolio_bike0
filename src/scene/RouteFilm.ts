@@ -53,14 +53,14 @@ function turnKeys(): [number, number, number, number][] {
 /** [s, x, y, z] in cinema-local metres (hero position; the camera follows in third person, then sits at the hero's eyes from Glebe on). */
 const KEYS: [number, number, number, number][] = [
   // owner 12/18: the run-in to Bondi is half as long (242 m -> 121 m). The film starts 121 m further in; Seoul is swapped out at t0, so the offset is never seen.
-  [0, 0, 1.6, -121], [2.7, 0, 34, -163.5], // owner: one continuous glide from the top down to Bondi (no middle key)
-  [16, 0, 8, -252], // owner 12/24: a shallower glide into Bondi (peak 34 m, touch-down 10 m further): the dive was ~26° // Bondi beach — from here dead straight on x=0 heading -Z at a constant 12.9 m per film second
+  [0, 0, 1.6, -148], [2.7, 0, 34, -163.5], // owner: one continuous glide from the top down to Bondi (no middle key)
+  [16, 0, 8, -244], // owner 12/24: a shallower glide into Bondi (peak 34 m, touch-down 10 m further): the dive was ~26° // Bondi beach — from here dead straight on x=0 heading -Z at a constant 12.9 m per film second
   [21, 0, 8, -306.5], // (+ operaLift: elevated photo reveal, Opera House at x=-40 z=-393 ahead-left, the arch centred behind)
   [26, 0, 8, -371], // start of the descent; the sails pass 40 m off the line at t≈27.7
   [30.5, 0, 8, -429.05], // level at y 8 (deck clearance) 18 m before the bridge line
   [33, 0, 8, -461.3], // bridge z=-447 passed at t≈31.9, still level
   ...turnKeys(), // t34 .. t42: wide eased left turn onto the Glebe street (see turnKeys)
-  [49.1, -125, 5.6, -550], // owner 12/24: the pace eases down from the street to a stop at the window (a constant speed felt like a rush inside the small room)
+  [49.1, -130.75, 4.62, -549.75], // owner 12/24: the pace eases down from the street to a stop at the window (a constant speed felt like a rush inside the small room)
 ]
 const N = KEYS.length
 const T = KEYS.map((k) => k[0])
@@ -213,7 +213,7 @@ export function filmCamera(time: number, pos: THREE.Vector3, look: THREE.Vector3
     const wYaw = THREE.MathUtils.lerp(sm(uYaw, 0, 1), portraitYawW(uYaw), pw) // yaw weight: earlier, gentler start than wHome; d_ is pure HOME_FWD here (yaw 0) → continuous
     if (wYaw > 0) {
       homePos_.lerpVectors(HOME_POS, PORTRAIT_POS, pw) // portrait: a more distant final eye, reached on the same eased wHome (no jerk)
-      pos.lerp(homePos_, wHome); pos.x = Math.max(pos.x, homePos_.x) /* never past the final eye and back: one forward move, then still */; a_.copy(pos)
+      pos.lerp(homePos_, wHome * pw); pos.x = Math.max(pos.x, homePos_.x) /* never past the final eye and back: one forward move, then still */; a_.copy(pos)
       const yaw = THREE.MathUtils.lerp(HOME_YAW, PORTRAIT_YAW, pw) * wYaw, pitch = THREE.MathUtils.lerp(HOME_PITCH, PORTRAIT_PITCH, pw) * wHome // monotone yaw from -X (0) to the left, never through a flip
       d_.set(-Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch))
     }
