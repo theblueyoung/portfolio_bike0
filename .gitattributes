@@ -10,5 +10,7 @@
 *.mp4   filter=lfs diff=lfs merge=lfs -text
 * text=auto eol=lf
 
-# 웹 배포용 최종 GLB만 일반 git (LFS 제외), Cloud 브랜치와 동일 규칙
+# 웹 배포용 최종 GLB만 일반 git (LFS 제외). 원본 .blend 및 assets/ 의 GLB는 위 LFS 규칙 유지. docs/DEPLOY_MODELS_PROPOSAL.md
 public/models/*.glb -filter -diff -merge -text
+
+public/cinema/*.hdr -filter -diff -merge -text

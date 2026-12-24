@@ -20,99 +20,8 @@ export interface Project {
 
 export const PROJECTS: Project[] = [
   {
-    "id": "dday",
-    "order": 1,
-    "published": true,
-    "category": "Mobile App",
-    "tags": [
-      "HTML",
-      "CSS",
-      "JavaScript"
-    ],
-    "cover": "works/dday/cover.webp",
-    "gallery": [
-      "works/dday/cover.webp"
-    ],
-    "links": {
-      "live": "https://24ddayblue.vercel.app"
-    },
-    "content": {
-      "en": {
-        "title": "24dday",
-        "summary": "Every moving task, counted from one date.",
-        "body": "An app that keeps the schedule, money and quotes for a home move in one place, based on the final payment date. What to do now and how many days are left come first, on white with a single blue accent."
-      },
-      "ko": {
-        "title": "24dday",
-        "summary": "잔금일 하나로 이사 준비를 모두 챙깁니다.",
-        "body": "잔금일을 기준으로 이사 일정, 자금, 견적을 한곳에 모은 앱입니다. 지금 할 일과 남은 날짜를 가장 먼저 보여주고, 흰 바탕에 파란색 하나로 강조했습니다."
-      }
-    }
-  },
-  {
-    "id": "stephero",
-    "order": 2,
-    "published": true,
-    "category": "Mobile App",
-    "tags": [
-      "React Native",
-      "Expo"
-    ],
-    "cover": "works/stephero/cover.webp",
-    "gallery": [
-      "works/stephero/cover.webp"
-    ],
-    "links": {
-      "live": "https://stephero-demo.vercel.app"
-    },
-    "content": {
-      "en": {
-        "title": "Step Hero",
-        "summary": "Screen off while walking, and Pori grows.",
-        "body": "A walking safety app for children that rewards them for not looking at the screen on the move. A growing character and soft colors let children keep the habit without being scolded."
-      },
-      "ko": {
-        "title": "Step Hero",
-        "summary": "걸을 때 화면을 끄면 포리가 자랍니다.",
-        "body": "걸으면서 화면을 보지 않으면 보상을 주는 어린이 보행 안전 앱입니다. 자라는 캐릭터와 부드러운 색으로, 혼내지 않고 습관을 만듭니다."
-      }
-    }
-  },
-  {
-    "id": "auren",
-    "order": 3,
-    "published": true,
-    "category": "Web",
-    "tags": [
-      "HTML",
-      "CSS",
-      "JavaScript"
-    ],
-    "cover": "works/auren/cover.webp",
-    "gallery": [
-      "works/auren/cover.webp",
-      "works/auren/s2.webp",
-      "works/auren/s3.webp"
-    ],
-    "links": {
-      "live": "https://auren-shop-woad.vercel.app"
-    },
-    "content": {
-      "en": {
-        "title": "AUREN",
-        "summary": "A calm way to shop for clothes.",
-        "body": "A multi-category clothing store where categories, recommendations and new arrivals are easy to scan. Neutral colors and light type keep the product photos in front."
-      },
-      "ko": {
-        "title": "AUREN",
-        "summary": "차분하게 둘러보는 패션몰.",
-        "body": "카테고리, 추천, 신상품을 한눈에 살펴볼 수 있는 의류 쇼핑몰입니다. 무채색과 가벼운 글꼴로 상품 사진이 먼저 보이게 했습니다."
-      }
-    }
-  },
-  {
     "id": "stillform",
-    "order": 4,
+    "order": 1,
     "published": true,
     "category": "Web",
     "tags": [
@@ -143,72 +52,8 @@ export const PROJECTS: Project[] = [
     }
   },
   {
-    "id": "aurelune",
-    "order": 5,
-    "published": true,
-    "category": "Web",
-    "tags": [
-      "HTML",
-      "CSS",
-      "JavaScript"
-    ],
-    "cover": "works/aurelune/cover.webp",
-    "gallery": [
-      "works/aurelune/cover.webp",
-      "works/aurelune/s2.webp",
-      "works/aurelune/s3.webp"
-    ],
-    "links": {
-      "live": "https://01aurelune.vercel.app"
-    },
-    "content": {
-      "en": {
-        "title": "AURELUNE",
-        "summary": "An oil routine that starts at the scalp.",
-        "body": "A hair oil store that helps you pick by scalp and hair concern. Ivory and burgundy give it the feel of an elegant beauty brand."
-      },
-      "ko": {
-        "title": "AURELUNE",
-        "summary": "두피에서 시작하는 오일 루틴.",
-        "body": "두피와 모발 고민에 따라 고를 수 있는 헤어 오일 쇼핑몰입니다. 아이보리와 버건디로 우아한 뷰티 브랜드 느낌을 냈습니다."
-      }
-    }
-  },
-  {
-    "id": "vortex",
-    "order": 6,
-    "published": true,
-    "category": "Landing Page",
-    "tags": [
-      "HTML",
-      "CSS",
-      "JavaScript"
-    ],
-    "cover": "works/vortex/cover.webp",
-    "gallery": [
-      "works/vortex/cover.webp",
-      "works/vortex/s2.webp",
-      "works/vortex/s3.webp"
-    ],
-    "links": {
-      "live": "https://theblueyoung.github.io/vortex/"
-    },
-    "content": {
-      "en": {
-        "title": "VORTEX",
-        "summary": "A silhouette without borders: a 300-piece drop.",
-        "body": "A landing page announcing a limited eyewear capsule collection. Large product photos on a dark ground with a blue accent make it cinematic."
-      },
-      "ko": {
-        "title": "VORTEX",
-        "summary": "경계 없는 실루엣, 300개 한정.",
-        "body": "한정판 아이웨어 컬렉션을 알리는 랜딩 페이지입니다. 어두운 바탕의 큰 제품 사진과 파란 포인트로 영화 같은 분위기를 냈습니다."
-      }
-    }
-  },
-  {
     "id": "gguk",
-    "order": 7,
+    "order": 2,
     "published": true,
     "category": "Landing Page",
     "tags": [
@@ -223,7 +68,7 @@ export const PROJECTS: Project[] = [
       "works/gguk/s3.webp"
     ],
     "links": {
-      "live": "https://theblueyoung.github.io/gguk_burger/"
+      "live": "https://theblueyoung.github.io/burger-en/"
     },
     "content": {
       "en": {
@@ -239,140 +84,181 @@ export const PROJECTS: Project[] = [
     }
   },
   {
-    "id": "dune",
+    "id": "monanpetit",
+    "order": 3,
+    "published": true,
+    "category": "Web Design",
+    "tags": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+    ],
+    "cover": "works/monanpetit/cover.webp",
+    "gallery": [
+      "works/monanpetit/cover.webp"
+    ],
+    "links": {
+      "live": "https://monanpetit-en.vercel.app"
+    },
+    "content": {
+      "en": {
+        "title": "Monanpetit",
+        "summary": "A Vietnamese restaurant, redesigned for sharing.",
+        "body": "Website redesign concept for a Vietnamese restaurant: a dark green, warm storefront, a clear 'Find a restaurant' action and a menu page that invites groups to share."
+      },
+      "ko": {
+        "title": "Monanpetit",
+        "summary": "나눠 먹는 즐거움을 담은 베트남 식당 리디자인.",
+        "body": "베트남 식당 웹사이트 리디자인 콘셉트입니다. 짙은 초록과 따뜻한 매장 분위기, '매장 찾기' 행동 유도, 함께 나눠 먹는 메뉴 페이지를 담았습니다."
+      }
+    }
+  },
+  {
+    "id": "saltbush",
+    "order": 4,
+    "published": true,
+    "category": "Web Design",
+    "tags": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+    ],
+    "cover": "works/saltbush/cover.webp",
+    "gallery": [
+      "works/saltbush/cover.webp"
+    ],
+    "links": {},
+    "content": {
+      "en": {
+        "title": "Saltbush House",
+        "summary": "Six rooms on the south coast of Western Australia.",
+        "body": "A guesthouse booking site: a full-bleed sunset hero, a date-and-guest bar and six room cards with price and availability at a glance."
+      },
+      "ko": {
+        "title": "Saltbush House",
+        "summary": "서호주 남쪽 해안의 여섯 개 객실.",
+        "body": "게스트하우스 예약 사이트입니다. 노을이 가득한 첫 화면, 날짜·인원 검색 바, 가격과 예약 가능 여부를 한눈에 보여주는 객실 카드 여섯 개로 구성했습니다."
+      }
+    }
+  },
+  {
+    "id": "dday",
+    "order": 5,
+    "published": true,
+    "category": "Mobile App",
+    "tags": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+    ],
+    "cover": "works/dday/cover.webp",
+    "gallery": [
+      "works/dday/cover.webp"
+    ],
+    "links": {
+      "live": "https://24ddayblue.vercel.app"
+    },
+    "content": {
+      "en": {
+        "title": "24dday",
+        "summary": "Every moving task, counted from one date.",
+        "body": "An app that keeps the schedule, money and quotes for a home move in one place, based on the final payment date. What to do now and how many days are left come first, on white with a single blue accent."
+      },
+      "ko": {
+        "title": "24dday",
+        "summary": "잔금일 하나로 이사 준비를 모두 챙깁니다.",
+        "body": "잔금일을 기준으로 이사 일정, 자금, 견적을 한곳에 모은 앱입니다. 지금 할 일과 남은 날짜를 가장 먼저 보여주고, 흰 바탕에 파란색 하나로 강조했습니다."
+      }
+    }
+  },
+  {
+    "id": "noize",
+    "order": 6,
+    "published": true,
+    "category": "E-commerce",
+    "tags": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+    ],
+    "cover": "works/noize/cover.webp",
+    "gallery": [
+      "works/noize/cover.webp"
+    ],
+    "links": {},
+    "content": {
+      "en": {
+        "title": "NOIZE Eyewear",
+        "summary": "Lenses that sharpen as it gets louder.",
+        "body": "An eyewear shop concept in black and neon lime: a campaign hero, product pages, a lookbook and a cart flow."
+      },
+      "ko": {
+        "title": "NOIZE Eyewear",
+        "summary": "소리가 커질수록 선명해지는 렌즈.",
+        "body": "검정과 형광 라임으로 만든 안경 쇼핑몰 콘셉트입니다. 캠페인 히어로, 상품 상세, 룩북, 장바구니 흐름을 담았습니다."
+      }
+    }
+  },
+  {
+    "id": "stephero",
+    "order": 7,
+    "published": true,
+    "category": "Mobile App",
+    "tags": [
+      "React Native",
+      "Expo"
+    ],
+    "cover": "works/stephero/cover.webp",
+    "gallery": [
+      "works/stephero/cover.webp"
+    ],
+    "links": {
+      "live": "https://stephero-demo.vercel.app"
+    },
+    "content": {
+      "en": {
+        "title": "Step Hero",
+        "summary": "Screen off while walking, and Pori grows.",
+        "body": "A walking safety app for children that rewards them for not looking at the screen on the move. A growing character and soft colors let children keep the habit without being scolded."
+      },
+      "ko": {
+        "title": "Step Hero",
+        "summary": "걸을 때 화면을 끄면 포리가 자랍니다.",
+        "body": "걸으면서 화면을 보지 않으면 보상을 주는 어린이 보행 안전 앱입니다. 자라는 캐릭터와 부드러운 색으로, 혼내지 않고 습관을 만듭니다."
+      }
+    }
+  },
+  {
+    "id": "streetarchives",
     "order": 8,
     "published": true,
-    "category": "Detail Page",
+    "category": "E-commerce",
     "tags": [
-      "Product Detail"
+      "HTML",
+      "CSS",
+      "JavaScript"
     ],
-    "cover": "works/dune/cover.webp",
+    "cover": "works/streetarchives/cover.webp",
     "gallery": [
-      "works/dune/s1.webp",
-      "works/dune/s2.webp",
-      "works/dune/s3.webp",
-      "works/dune/s4.webp",
-      "works/dune/s5.webp",
-      "works/dune/s6.webp"
+      "works/streetarchives/cover.webp"
     ],
-    "links": {
-      "live": "https://portfolio-space1.vercel.app/detail-dune.html"
-    },
+    "links": {},
     "content": {
       "en": {
-        "title": "MODUL Dune Sofa",
-        "summary": "A modular sofa that fits the space you have.",
-        "body": "A product detail page for a modular sofa in deep green boucle on an oak frame. It opens with a sofa stuck at the door, then answers it with modules."
+        "title": "STREET ARCHIVES",
+        "summary": "Racing jerseys and wide pants, Drop 04.",
+        "body": "A streetwear shop concept built around drops: a full-width campaign slider, category navigation, product pages and a cart."
       },
       "ko": {
-        "title": "MODUL Dune 소파",
-        "summary": "내 공간에 맞추는 모듈 소파.",
-        "body": "오크 프레임에 짙은 녹색 부클레를 입힌 모듈 소파 상세페이지입니다. 현관에 걸린 소파로 시작해 모듈로 답합니다."
-      }
-    }
-  },
-  {
-    "id": "orrin",
-    "order": 9,
-    "published": true,
-    "category": "Detail Page",
-    "tags": [
-      "Product Detail"
-    ],
-    "cover": "works/orrin/cover.webp",
-    "gallery": [
-      "works/orrin/s1.webp",
-      "works/orrin/s2.webp",
-      "works/orrin/s3.webp",
-      "works/orrin/s4.webp",
-      "works/orrin/s5.webp",
-      "works/orrin/s6.webp"
-    ],
-    "links": {
-      "live": "https://portfolio-space1.vercel.app/detail-orrin.html"
-    },
-    "content": {
-      "en": {
-        "title": "ORRIN",
-        "summary": "Body lotion for the dry season.",
-        "body": "A product detail page for a body lotion scented with sandalwood and fig. It starts from dry skin and follows through to how it feels after."
-      },
-      "ko": {
-        "title": "ORRIN",
-        "summary": "건조한 계절을 위한 바디로션.",
-        "body": "샌달우드와 무화과 향의 바디로션 상세페이지입니다. 건조한 피부에서 시작해 바른 뒤의 느낌까지 이어집니다."
-      }
-    }
-  },
-  {
-    "id": "mac",
-    "order": 10,
-    "published": true,
-    "category": "Detail Page",
-    "tags": [
-      "Product Detail"
-    ],
-    "cover": "works/mac/cover.webp",
-    "gallery": [
-      "works/mac/s1.webp",
-      "works/mac/s2.webp",
-      "works/mac/s3.webp",
-      "works/mac/s4.webp",
-      "works/mac/s5.webp",
-      "works/mac/s6.webp"
-    ],
-    "links": {
-      "live": "https://portfolio-space1.vercel.app/detail-mac.html"
-    },
-    "content": {
-      "en": {
-        "title": "Mac mini",
-        "summary": "A small desktop for a clear desk.",
-        "body": "A product detail page that shows the size and uses of a palm-sized desktop computer. It shows a cluttered desk first, then the fix."
-      },
-      "ko": {
-        "title": "Mac mini",
-        "summary": "책상을 비워 주는 작은 데스크톱.",
-        "body": "손바닥 크기 데스크톱의 크기와 쓰임을 보여주는 상세페이지입니다. 어수선한 책상을 먼저 보여주고 해결책을 제시합니다."
-      }
-    }
-  },
-  {
-    "id": "matin",
-    "order": 11,
-    "published": true,
-    "category": "Detail Page",
-    "tags": [
-      "Product Detail"
-    ],
-    "cover": "works/matin/cover.webp",
-    "gallery": [
-      "works/matin/s1.webp",
-      "works/matin/s2.webp",
-      "works/matin/s3.webp",
-      "works/matin/s4.webp",
-      "works/matin/s5.webp",
-      "works/matin/s6.webp"
-    ],
-    "links": {
-      "live": "https://portfolio-space1.vercel.app/detail-matin.html"
-    },
-    "content": {
-      "en": {
-        "title": "MATIN Muesli",
-        "summary": "A nutty start to the morning.",
-        "body": "A product detail page for muesli with whole oats, nuts, seeds and dried fruit. Pale pink and red handwriting make a bright breakfast mood."
-      },
-      "ko": {
-        "title": "MATIN 뮤즐리",
-        "summary": "고소하게 시작하는 아침.",
-        "body": "통귀리, 견과, 씨앗, 말린 과일을 담은 뮤즐리 상세페이지입니다. 연분홍과 빨간 손글씨로 밝은 아침 분위기를 냈습니다."
+        "title": "STREET ARCHIVES",
+        "summary": "레이싱 저지와 와이드 팬츠, 드롭 04.",
+        "body": "드롭 중심의 스트릿웨어 쇼핑몰 콘셉트입니다. 전체 폭 캠페인 슬라이더, 카테고리 내비게이션, 상품 상세, 장바구니를 담았습니다."
       }
     }
   },
   {
     "id": "lego",
-    "order": 12,
+    "order": 9,
     "published": true,
     "category": "3D",
     "tags": [
@@ -400,5 +286,6 @@ export const PROJECTS: Project[] = [
     }
   }
 ]
+
 
 export const publishedProjects = () => PROJECTS.filter((p) => p.published).sort((a, b) => a.order - b.order)

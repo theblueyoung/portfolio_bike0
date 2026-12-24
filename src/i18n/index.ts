@@ -15,8 +15,7 @@ export type Lang = 'en' | 'ko'
 const KEY = 'lang'
 
 function initial(): Lang {
-  try { const v = localStorage.getItem(KEY); if (v === 'en' || v === 'ko') return v } catch { /* ignore */ }
-  return 'en' // default: English
+  return 'en' // owner 12/24: English only, no language switch
 }
 
 i18n.use(initReactI18next).init({

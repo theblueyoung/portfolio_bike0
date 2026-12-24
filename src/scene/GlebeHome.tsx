@@ -673,7 +673,14 @@ function build() {
     brick: new Bag(), plain: new Bag(), wood: new Bag(), metal: new Bag(), ground: new Bag(),
     foliage: new Bag(), glass: new Bag(), glow: new Bag(),
     lace: new Bag(false), decal: new Bag(false, true), roof: new Bag(),
-    bloom: new Bag(false), // LEAF-DETAIL: alpha-tested panicle / compound-leaf cards (one extra draw call)
+    bloom: new class extends Bag { // owner 12/24: twice the jacaranda foliage: every card gets a jittered, re-oriented twin
+      add(t: Tpl, m: THREE.Matrix4, col: THREE.ColorRepresentation, a = 1, uvr?: readonly number[]) {
+        super.add(t, m, col, a, uvr)
+        const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), h = Math.sin(e[12] * 12.9898 + e[13] * 78.233 + e[14] * 37.719) * 43758.5453, f = h - Math.floor(h)
+        const j = new THREE.Matrix4().makeTranslation((f - .5) * s * .7, (((f * 7) % 1) - .5) * s * .5, (((f * 13) % 1) - .5) * s * .7)
+        super.add(t, j.multiply(m).multiply(new THREE.Matrix4().makeRotationY(1.1 + f * 2)), col, a, uvr)
+      }
+    }(false), // LEAF-DETAIL: alpha-tested panicle / compound-leaf cards (one extra draw call)
     glaze: new Bag(), // WINDOW-GLAZING: closed terrace window panes with angle-dependent sky / jacaranda reflections (one extra draw call)
     iron: new Bag(), // IRON-MATERIAL: bedroom fireplace cast-iron insert (one extra draw call)
   }
@@ -1136,7 +1143,7 @@ function build() {
       for (const [za, zb] of [[z0 + 0.4, rc], [z1 - 0.4, rc]]) {
         const ya = 6.5, yb = ridge, len = Math.hypot(zb - za, yb - ya)
         const tilt = Math.atan2(-(yb - ya), zb - za)
-        Bx(plain, (xl + xr) / 2, (ya + yb) / 2, (za + zb) / 2, xr - xl + 0.6, 0.12, len, '#4a4f57', 0, tilt)
+        Bx(plain, (xl + xr) / 2, (ya + yb) / 2, (za + zb) / 2, xr - xl + 0.6, 0.12, len, (k === 0 ? '#4a4f57' : '#7d3f2a'), 0, tilt)
         if (k === 0) {
           const dz = (zb - za) / len, dy = (yb - ya) / len
           const nz = dz < 0 ? dy : -dy, ny = Math.abs(dz) // upward slope normal
@@ -1158,6 +1165,12 @@ function build() {
             if (c > 0) put(XA, XB, t0, t0 + 0.16, 0.074, 0.02, slate.clone().multiplyScalar(0.84))
           }
         }
+      }
+      // owner 12/24: close the two open gable triangles under the hipped roof (the roof was hollow at both ends): stepped infill to the ridge
+      for (const xe of [xl, xr]) for (let i = 0; i < 10; i++) {
+        const ya = 6.5 + (i * (ridge - 6.5)) / 10, yb = 6.5 + ((i + 1) * (ridge - 6.5)) / 10
+        const hz = ((z0 - z1) / 2 + 0.1) * (1 - (yb - 6.5) / (ridge - 6.5))
+        A(plain, xe - 0.2, xe + 0.2, ya, yb, rc + hz, rc - hz, '#d8cfc0')
       }
       if (k === 0) {
         // eave shade: darker toward the gutter line, a touch lighter up toward the ridge (slabs + courses + laps)
@@ -1477,8 +1490,7 @@ function build() {
         lim(new V3n(bx + Math.cos(a) * tr * 0.4, g0 + 0.32 * k, bz + Math.sin(a) * tr * 0.35), new V3n(bx + Math.cos(a) * reach, g0 - 0.02, bz + Math.sin(a) * reach * 0.86), 0.085 * k)
         limbs.pop() // roots cast no projected limb shadow
       }
-      blob(bx, g0 + 0.012, bz, 1.3, 1.3, 0.45)
-      blob(bx, g0 + 0.0125, bz, tr * 4.6, tr * 4.6, 0.5) // tight contact darkening at the root crown
+      // owner 12/24: no dark ground blobs under street trees
       // VERGE-ROOT (PM t44): pavement trunks read planted flush in hard concrete. Avenue trees standing on a concrete
       // footpath (approach street + north lane path; the grass nature strip is untouched) now sit in a small irregular
       // recessed tree pit: a mulch bed sunk below a thin worn concrete lip whose inner face drops into shade, mulch
@@ -1668,7 +1680,7 @@ function build() {
         if (!shadeOK(g.x, g.z)) continue
         const sx = Q(1.0, 1.7) * k, sz = Q(0.8, 1.4) * k, al = Q(0.1, 0.18), yw = q() * 6.28 // same draws, same order
         const f = ownedFit(g.x, g.z, sx, sz, yw) // SHADE-BOUND
-        if (f) blob(g.x, gy(g.x, g.z) + 0.013, g.z, sx * f * 1.5, sz * f * 1.5, al * 0.45, yw)
+        if (false && f) blob(g.x, gy(g.x, g.z) + 0.013, g.z, sx * f * 1.5, sz * f * 1.5, al * 0.45, yw)
       }
       for (const [a, b, rad] of limbs) {
         if (rad < 0.06) continue
@@ -1690,7 +1702,7 @@ function build() {
       const cg = gnd(fork.clone().setY(5.5))
       if (shadeOK(cg.x, cg.z)) {
         const yw = q() * 6.28, f = ownedFit(cg.x, cg.z, 6.5 * k, 5.5 * k, yw) // SHADE-BOUND (same draw)
-        if (f) blob(cg.x, gy(cg.x, cg.z) + 0.011, cg.z, 6.5 * k * f, 5.5 * k * f, 0.16, yw)
+        if (false && f) blob(cg.x, gy(cg.x, cg.z) + 0.011, cg.z, 6.5 * k * f, 5.5 * k * f, 0.16, yw)
       }
       // petal litter: drifts under the crown, thinner on the carriageway, plus a faint lilac wash
       const nP = far ? 50 : 110
@@ -3219,6 +3231,17 @@ function build() {
         const t = i / (N - 1), col = t < 0.55 ? c2.clone().lerp(c1, t / 0.55) : c1.clone().lerp(c0, (t - 0.55) / 0.45)
         C.box(glow, 0, Y0 + (i + 0.5) * (SH / N), 0.003, SW, SH / N + 0.0004, 0.001, col)
       }
+      { // "THANK YOU" in 5x5 pixel letters (owner 12/24)
+        const G: Record<string, string[]> = { T: ['11111', '00100', '00100', '00100', '00100'], H: ['10001', '10001', '11111', '10001', '10001'], A: ['01110', '10001', '11111', '10001', '10001'],
+          N: ['10001', '11001', '10101', '10011', '10001'], K: ['10001', '10010', '11100', '10010', '10001'], Y: ['10001', '01010', '00100', '00100', '00100'], O: ['01110', '10001', '10001', '10001', '01110'], U: ['10001', '10001', '10001', '10001', '01110'] }
+        const px = 0.009, text = 'THANK YOU', adv = 6 * px, total = (text.length - 1) * adv + 5 * px, yc = Y0 + SH * 0.56
+        let x0 = -total / 2
+        for (const ch of text) {
+          const g = G[ch]
+          if (g) g.forEach((row, r) => [...row].forEach((v, k) => { if (v === '1') C.box(glow, x0 + k * px + px / 2, yc + (2 - r) * px, 0.0045, px * 0.92, px * 0.92, 0.001, '#ffffff') }))
+          x0 += adv
+        }
+      }
       C.box(plain, 0, Y0 + SH - 0.008, 0.0042, 0.064, 0.017, 0.001, BLK) // notch
       C.box(plain, 0, Y0 + SH - 0.007, 0.005, 0.007, 0.007, 0.001, '#1d2b3a') // camera
       C.box(glow, 0, Y0 + 0.02, 0.0042, 0.25, 0.026, 0.001, '#b9a9cf') // dock
@@ -4255,7 +4278,8 @@ function build() {
       for (let k = 0; k < 4; k++) place(t.x + R(-0.6, 0.6), t.y + R(-0.2, 0.5), t.z + R(-0.6, 0.6), R(0.3, 0.5), 0.9)
       panicle(t, t.clone().sub(fork).setY(0).normalize(), 8, R(0.5, 0.8)) // terminal panicle on every branch tip
     }
-    blob(2.6, 0.112, -553.4, 9, 7, 0.28) // broad canopy shade over the courtyard
+    // owner 12/24: no dark canopy blobs
+    false && blob(2.6, 0.112, -553.4, 9, 7, 0.28) // broad canopy shade over the courtyard
     blob(base.x, 0.09, base.z, 2.2, 2.2, 0.55)
     // fallen blossom carpet: courtyard pavers / planting bed / neighbour garden, footpath, kerb, road edge
     const surf = (z: number, x = 99) => (z < FENCE - 0.15 ? (x > -4.85 && x < 4.12 ? 0.104 : x >= 4.12 && x < 4.85 ? 0.12 : 0.08) : z < -547.4 ? 0.15 : z < -546.15 ? 0.12 : z < -545.85 ? 0.15 : 0.0)
@@ -4279,7 +4303,7 @@ function build() {
       for (const [c, len] of clusters) {
         const g = gnd(c)
         if (!shadeOK(g.z)) continue
-        blob(g.x, surf(g.z, g.x) + 0.013, g.z, len * R(1.3, 1.9), len * R(1.0, 1.5), R(0.14, 0.22), r() * 6.28)
+        false && blob(g.x, surf(g.z, g.x) + 0.013, g.z, len * R(1.3, 1.9), len * R(1.0, 1.5), R(0.14, 0.22), r() * 6.28)
       }
     }
     // PETAL-SURFACE: the fallen petals / lilac patches were closed 6-sided cylinders (24 tris each, hidden undersides).
@@ -4409,6 +4433,7 @@ function build() {
       blob(x, 0.155, PZ, 0.6, 0.6, 0.45)
     }
     const sag = (a: V3, b: V3, s: number, n: number) => {
+      return // owner 12/24: no overhead wires
       for (let i = 0; i < n; i++) {
         const t0 = i / n, t1 = (i + 1) / n
         const p = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - s * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]
@@ -4602,10 +4627,6 @@ function build() {
       C.box(metal, 0, 0.3, 0, 3.9, 0.12, 1.3, '#1a1a1a') // underbody between the wheels (arches stay open)
       blob(x, 0.006, z, 5, 2.4, 0.65, yaw)
     }
-    car(-13.5, -544.2, Math.PI, '#26405f')
-    car(13.2, -544.25, 0, '#b8b9b6')
-    car(30, -544.2, 0, '#7a2a24')
-    car(-25, -537.8, 0, '#2d2f33')
     // wheelie bins on the kerb
     // BIN-PROFILE (T44): the bins read as two stacked cuboids with no wheels. Each is now a tapered body (narrow foot
     // flaring to the rim, via the shared carHex frustum) over a set-back lower block that leaves a wheel well under a
@@ -5469,7 +5490,7 @@ export default function GlebeHome() {
     return () => { pts.onBeforeRender = prev }
   }, [ptMat])
 
-  const shadowed = new Set(['brick', 'plain', 'wood', 'metal', 'foliage', 'lace', 'bloom', 'iron'])
+  const shadowed = new Set(['brick', 'plain', 'wood', 'metal', 'lace', 'iron'])
   return (
     <group>
       {(Object.keys(geos) as (keyof typeof geos)[]).map((k) => (

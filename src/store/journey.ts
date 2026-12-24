@@ -22,6 +22,8 @@ interface UiState {
   setWarm: () => void
   setChapter: (i: number) => void
   setScrolled: () => void
+  aboutSeen: boolean // About is shown once (owner 12/24); afterwards the menu entry and #about do nothing
+  setAboutSeen: () => void
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -38,6 +40,8 @@ export const useUi = create<UiState>((set) => ({
   setWarm: () => set({ warm: true }),
   setChapter: (chapter) => set({ chapter }),
   setScrolled: () => set({ scrolled: true }),
+  aboutSeen: false,
+  setAboutSeen: () => set({ aboutSeen: true }),
 }))
 
 // follow the OS setting live (it can be toggled mid-session): consumers read useUi.getState().reduced per frame

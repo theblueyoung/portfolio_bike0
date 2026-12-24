@@ -15,18 +15,21 @@ import { GRADED } from './Post'
 // opt-in (?post=1) and heavy (postprocessing passes): loaded only when asked for
 const COMPOSER = new URLSearchParams(location.search).get('post') === '1'
 const Composer = lazy(() => import('./Composer'))
-import { useUi } from '../store/journey'
-import { story } from '../store/story'
+import { useUi, journey } from '../store/journey'
+import { story, STORY } from '../store/story'
 import { QUALITY } from '../config/quality'
 import { film, FILM_ORIGIN, FILM_CUT } from './RouteFilm'
 
 /** ?lite=1 keeps the lightweight SydneyLite; otherwise the full SydneyFilm is used. */
 const USE_LITE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lite') === '1'
 
+/** owner 12/24: once the rider is through the gate nothing of Seoul stays (no road, no lights) - only the clouds */
+const passedGate = () => story.phase === 'pass' && journey.current >= (STORY.tStop + STORY.tPass) / 2
+
 /** Shows its children only while the film is (or is not) running. Always mounted, so nothing reloads on the swap. */
-function FilmLayer({ during, children, position, from = 0 }: { during: boolean; children: ReactNode; position?: THREE.Vector3; from?: number }) {
+function FilmLayer({ during, children, position, from = 0, hide }: { during: boolean; children: ReactNode; position?: THREE.Vector3; from?: number; hide?: () => boolean }) {
   const g = useRef<THREE.Group>(null!)
-  useFrame(() => { g.current.visible = during === film.active && (!during || film.time >= from) }) // runs after Rig (-1), same frame as the switch
+  useFrame(() => { g.current.visible = during === film.active && (!during || film.time >= from) && !(hide && hide()) }) // runs after Rig (-1), same frame as the switch
   return <group ref={g} position={position} visible={during === film.active}>{children}</group>
 }
 
@@ -60,7 +63,7 @@ export default function Scene() {
       <fogExp2 attach="fog" args={['#f1d8bc', FOG_EXP2_K / 230]} /> {/* density set per frame from the chapter (Rig) */}
       <Sky />
       <Lighting sun={sun} />
-      <Suspense fallback={null}><FilmLayer during={false}><World /><GateMist /></FilmLayer><RiderMask><Rider /></RiderMask><Prewarm onDone={setWarm} /></Suspense>
+      <Suspense fallback={null}><FilmLayer during={false} hide={passedGate}><World /><GateMist /></FilmLayer><RiderMask><Rider /></RiderMask><Prewarm onDone={setWarm} /></Suspense>
       {/* cinema-local origin = T_PASS world point (FILM_ORIGIN) */}
       <FilmLayer during position={FILM_ORIGIN} from={FILM_CUT[0]} /* owner 12/18: no ground under the take-off - only sky and cloud until the cut inside the cloud layer */><Suspense fallback={null}>{USE_LITE ? <SydneyLite /> : <SydneyFilm />}</Suspense></FilmLayer>
       <Rig sun={sun} />

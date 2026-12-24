@@ -14,6 +14,10 @@ import { pointAt, T_PASS } from './path'
  * The SydneyFilm group is translated to FILM_ORIGIN in Scene.
  */
 export const film = { active: false, time: 0 }
+/** "Get in touch" sign hung under the Harbour Bridge (cinema-local); Rig projects it every frame, ui/ContactTease draws it. s = screen scale (1 at the bridge hold) */
+export const SIGN_LOCAL = new THREE.Vector3(0, 11.2, -447)
+export const SIGN_K = 10.5
+export const sign = { on: false, x: 0, y: 0, s: 1, d: 99 }
 export const FILM_END = 54
 /** [0] hard cut first-person → third-person under the white cloud veil (climbing through); [1] end of the Seoul → harbour sky/fog blend */
 export const FILM_CUT = [2.7, 7.4] as const
@@ -31,12 +35,12 @@ export const FILM_ORIGIN = pointAt(T_PASS, new THREE.Vector3()).setY(0)
  * speed rises and falls on a sin² bump from the straight's 12.9 m/s to the street's 14.5 m/s, so nothing changes abruptly.
  * Returned as dense keys (every 0.25 s) for the monotone Hermite below.
  */
-const TURN = [34, 42] as const
+const TURN = [34, 46.5] as const // owner 12/24: a longer, slower turn so the street run is one steady 8 m/s (no braking before the house)
 function turnKeys(): [number, number, number, number][] {
   const z0 = -474.2, SX = 80, SZ = 550 + z0, n = 400, xs = [0], zs = [0], ls = [0]
   for (let i = 1; i <= n; i++) { const q = (i - 0.5) / n, th = (Math.PI / 2) * q * q * (3 - 2 * q); xs.push(xs[i - 1] + Math.sin(th) / n); zs.push(zs[i - 1] + Math.cos(th) / n) }
   for (let i = 0; i <= n; i++) { xs[i] *= SX / xs[n]; zs[i] *= -SZ / Math.abs(zs[n]); if (i) ls.push(ls[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1])) }
-  const L = ls[n], dT = TURN[1] - TURN[0], v0 = 12.9, v1 = 14.5, A = 2 * (L / dT - (v0 + v1) / 2), out: [number, number, number, number][] = []
+  const L = ls[n], dT = TURN[1] - TURN[0], v0 = 12.9, v1 = 8, A = 2 * (L / dT - (v0 + v1) / 2), out: [number, number, number, number][] = []
   for (let t = TURN[0]; t <= TURN[1] + 1e-9; t += 0.25) {
     const u = (t - TURN[0]) / dT, d = dT * (v0 * u + ((v1 - v0) * u * u) / 2 + A * (u / 2 - Math.sin(2 * Math.PI * u) / (4 * Math.PI)))
     let i = 1
@@ -49,17 +53,15 @@ function turnKeys(): [number, number, number, number][] {
 /** [s, x, y, z] in cinema-local metres (hero position; the camera follows in third person, then sits at the hero's eyes from Glebe on). */
 const KEYS: [number, number, number, number][] = [
   // owner 12/18: the run-in to Bondi is half as long (242 m -> 121 m). The film starts 121 m further in; Seoul is swapped out at t0, so the offset is never seen.
-  [0, 0, 1.6, -121], [4.5, 0, 40, -163.5], // owner: one continuous glide from the top down to Bondi (no middle key)
-  [16, 0, 8, -242], // Bondi beach — from here dead straight on x=0 heading -Z at a constant 12.9 m per film second
+  [0, 0, 1.6, -121], [2.7, 0, 34, -163.5], // owner: one continuous glide from the top down to Bondi (no middle key)
+  [16, 0, 8, -252], // owner 12/24: a shallower glide into Bondi (peak 34 m, touch-down 10 m further): the dive was ~26° // Bondi beach — from here dead straight on x=0 heading -Z at a constant 12.9 m per film second
   [21, 0, 8, -306.5], // (+ operaLift: elevated photo reveal, Opera House at x=-40 z=-393 ahead-left, the arch centred behind)
   [26, 0, 8, -371], // start of the descent; the sails pass 40 m off the line at t≈27.7
   [30.5, 0, 8, -429.05], // level at y 8 (deck clearance) 18 m before the bridge line
   [33, 0, 8, -461.3], // bridge z=-447 passed at t≈31.9, still level
   ...turnKeys(), // t34 .. t42: wide eased left turn onto the Glebe street (see turnKeys)
-  [43, -94, 6, -550], // straight down the jacaranda street — original home timing from here
-  [48, -120, 5, -550], // into Glebe
-  [51, -130, 5, -550],
-  [54, -135, 5, -550], // stop in the room
+  [52.6, -129, 5.6, -550], // 8 m/s all the way down the street, straight into the window
+  [54, -140.2, 5.6, -550],
 ]
 const N = KEYS.length
 const T = KEYS.map((k) => k[0])
@@ -76,6 +78,7 @@ const M = P.map((p) => {
   }
   return m
 })
+for (let i = T.indexOf(TURN[1]); i < N; i++) { M[0][i] = -8; M[1][i] = 0; M[2][i] = 0 } // owner 12/24: from the street on, one dead-even speed, no dip before the window (the limiter used to stall the eye to 1 m/s)
 M[2][0] = -FILM_START_SPEED // continuous with the end of the gate pass
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 function axis(a: number, time: number) {
@@ -128,7 +131,7 @@ const HOME_POS = new THREE.Vector3(-130.75, 4.62, -549.75) // just inside the do
  *  leaving calm blank wall behind the title while the full hearth stays in frame */
 const HOME_LOOK = new THREE.Vector3(-135.5, 4.55, -550.2) // back wall, a little right of the window centre so the hearth (right wall) is in frame
 /** HEARTH-FRAME: desktop eases 62° → 43° with wHome (windows + fireplace compressed behind "Thank you"); narrow mobile keeps 62° */
-const HOME_FOV = 54
+const HOME_FOV = 44 // owner 12/24: closer final framing
 const HOME_YAW = homeYaw(HOME_POS, HOME_LOOK)
 const HOME_PITCH = Math.atan2(HOME_LOOK.y - HOME_POS.y, Math.hypot(HOME_LOOK.x - HOME_POS.x, HOME_LOOK.z - HOME_POS.z))
 /** PORTRAIT-WINDOW: on portrait screens the final eye backs off so the window (screen left) and the fireplace both fit the narrow frame */
@@ -186,7 +189,7 @@ export function filmCamera(time: number, pos: THREE.Vector3, look: THREE.Vector3
     tp_.copy(a_).addScaledVector(f_, -TP.back).add(d_.set(-f_.z, 0, f_.x).multiplyScalar(TP.right)); tp_.y += TP.up
     // down onto Bondi, eased to a shallower look for the Opera / arch photo, level by the sails, then up at the bridge so it fills the frame
     const down = 1.1 * sm(t, 4.5, 16) // owner 12/18: one steady gaze from Bondi on (the old down / level / up-at-the-bridge sequence made viewers dizzy)
-    tl_.copy(a_).addScaledVector(f_, 6); tl_.y = a_.y + 0.9 + clamp((b_.y - a_.y) * 1.2, -3, 3) - down
+    tl_.copy(a_).addScaledVector(f_, 6); tl_.y = a_.y + 0.9 + clamp((b_.y - a_.y) * 0.55, -1.4, 1.4) - down // owner 12/24: the dive into Bondi is one smooth descent (the old 1.2 / ±3 term saturated, then snapped back up)
   }
   if (w < 1) { // first person: take-off before the cloud cut, then Glebe → the room
     const fwd = t < 38 ? FWD : HOME_FWD // take-off runs along -Z, the Glebe street along -X
@@ -196,7 +199,8 @@ export function filmCamera(time: number, pos: THREE.Vector3, look: THREE.Vector3
     const h = Math.hypot(d_.x, d_.z)
     if (h < 0.05) d_.copy(fwd)
     else {
-      const pitch = clamp(Math.atan2(d_.y, h), -0.45, 0.35)
+      const raw = Math.atan2(d_.y, h)
+      const pitch = t < 22 ? (raw < 0 ? -0.32 * Math.tanh(-raw / 0.32) : 0) : clamp(raw, -0.45, 0.35) // owner 12/24: no upward gaze in the clouds; one smooth dive, then level riding
       d_.set((d_.x / h) * Math.cos(pitch), Math.sin(pitch), (d_.z / h) * Math.cos(pitch))
     }
     d_.lerp(HOME_FWD, sm(t, 47, 50)).normalize() // last stretch: level gaze straight down -X through the window

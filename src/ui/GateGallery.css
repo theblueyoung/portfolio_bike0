@@ -21,25 +21,20 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0,0,0,.5) 84%, transparent 99%); mask-image: linear-gradient(to bottom, #000 66%, rgba(0,0,0,.5) 84%, transparent 99%); }
 .gg-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.5) brightness(.92); transition: filter .5s; -webkit-user-drag: none; }
 .gg-panel::after { content: ''; position: absolute; inset: 0; background: rgba(96,54,100,.55); transition: opacity .5s; pointer-events: none; }
-.gg-name { position: absolute; left: 14px; right: 14px; top: 50%; translate: 0 -50%; text-align: center; font-size: clamp(18px, 2vw, 30px); font-weight: 800; line-height: 1.1; letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; text-shadow: 0 2px 16px rgba(30,8,36,.6); z-index: 1; transition: opacity .3s; }
-.gg-meta { position: absolute; z-index: 2; inset: 9% 7% 16%; padding: 22px 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; border-radius: 4px;
-  background: rgba(120,82,114,.92); opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .4s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.gg-meta { position: absolute; z-index: 2; left: 5%; right: 5%; top: 5%; bottom: 5%; justify-content: center; padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 8px; border-radius: 10px;
+  background: rgba(22,14,30,.84); color: #fff; box-shadow: 0 14px 34px -10px rgba(10,4,16,.7); opacity: 0; transform: translateY(12px); transition: opacity .3s, transform .4s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
 .gg-eyebrow { font-size: 12px; letter-spacing: .08em; opacity: .8; }
 .gg-meta strong { font-size: clamp(16px, 1.5vw, 22px); font-weight: 800; line-height: 1.2; letter-spacing: .05em; text-transform: uppercase; text-wrap: balance; }
 .gg-sum { font-size: 14px; line-height: 1.55; opacity: .95; }
-.gg-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.gg-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
 .gg-tags i { font-style: normal; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); }
-.gg-rocket { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,.85); color: #fff; background: rgba(255,255,255,.04); transition: background .3s, transform .3s; }
-.gg-rocket svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .gg-card:hover, .gg-card:focus-visible, .gg-card.on:hover { transform: translateY(-14px); }
 .gg-card:hover .gg-panel, .gg-card:focus-visible .gg-panel { -webkit-mask-image: none; mask-image: none; box-shadow: 0 34px 60px -22px rgba(30,8,36,.65); }
 .gg-card:hover .gg-cover, .gg-card:focus-visible .gg-cover { filter: none; }
+.gg-card:hover .gg-meta, .gg-card:focus-visible .gg-meta { opacity: 1; transform: none; }
 .gg-card:hover .gg-panel::after, .gg-card:focus-visible .gg-panel::after { opacity: 0; }
-.gg-card:has(.gg-rocket:hover) .gg-meta, .gg-card:focus-visible .gg-meta { opacity: 1; transform: none; }
-.gg-card:has(.gg-rocket:hover) .gg-name, .gg-card:focus-visible .gg-name { opacity: 0; }
-.gg-card:hover .gg-rocket, .gg-card:focus-visible .gg-rocket { background: rgba(120,82,114,.9); }
 .gg-card:focus-visible .gg-panel { outline: 3px solid #ffd9a8; outline-offset: -3px; }
-@media (hover: none) { .gg-card.on .gg-meta { opacity: 1; transform: none; } .gg-card.on .gg-name { opacity: 0; } .gg-card.on .gg-cover { filter: none; } .gg-card.on .gg-panel::after { opacity: 0; } }
+@media (hover: none) { .gg-card.on .gg-meta { opacity: 1; transform: none; } .gg-card.on .gg-cover { filter: none; } .gg-card.on .gg-panel::after { opacity: 0; } }
 
 /* cloud bank the cards sink into */
 .gg-sky { position: absolute; inset: auto 0 0; height: 64%; overflow: hidden; pointer-events: none; }
@@ -79,4 +74,4 @@
 @keyframes gg-in { from { opacity: 0; } }
 
 @media (max-width: 640px) { .gg-track { --h: min(70vh, 560px); --w: 78vw; --gap: 18px; } .gg-head { right: 72px; } }
-@media (prefers-reduced-motion: reduce) { .gg-card, .gg-cta, .gg-rocket, .gg-cover, .gg-meta { transition: none; } .gg-sky i { animation: none; } .gg-detail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gg-card, .gg-cta, .gg-cover, .gg-meta { transition: none; } .gg-sky i { animation: none; } }

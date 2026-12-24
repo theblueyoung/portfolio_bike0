@@ -9,7 +9,6 @@ import GateGallery, { FlightCue } from './ui/GateGallery'
 
 const continueFlight = () => releaseFlight('works')
 const noop = () => {}
-import LangToggle from './ui/LangToggle'
 import Works from './ui/Works'
 import Sections, { isOverlayHash } from './ui/Sections'
 import Loading from './ui/Loading'
@@ -47,8 +46,7 @@ export default function App() {
       {leftCue && !menuOpen && !menuGallery && <FlightCue />}
       {flightContact && !menuOpen && !menuGallery && !worksOpen && <ContactView />}
       {ready && <ScrollCursor />}
-      {!flightContact && <ContactTease />}
-      <LangToggle />
+      <ContactTease />
       {ready && <Chrome />}
       <Works />
       <Sections />

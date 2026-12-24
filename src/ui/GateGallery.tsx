@@ -174,15 +174,13 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
           <button key={p.id} className={`gg-card${i === active ? ' on' : ''}`} onClick={() => openCard(p.id)} aria-label={`${L(p).title} — ${t('open')}`}>
             <span className="gg-panel">
               <img className="gg-cover" src={asset(p.cover)} alt="" draggable={false} />
-              <strong className="gg-name">{L(p).title}</strong>
-              <span className="gg-meta">
+                            <span className="gg-meta">
                 <span className="gg-eyebrow">{String(i + 1).padStart(2, '0')} · {p.category}</span>
                 <strong>{L(p).title}</strong>
                 <span className="gg-sum">{L(p).summary}</span>
                 <span className="gg-tags">{p.tags.slice(0, 3).map((g) => <i key={g}>{g}</i>)}</span>
               </span>
             </span>
-            <span className="gg-rocket" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 2.5c3 2.2 4.5 5.6 4 9.5l-2 3h-4l-2-3c-.5-3.9 1-7.3 4-9.5zM12 8.2v.1M8 12.5 5 16l3.5-.7M16 12.5l3 3.5-3.5-.7M10 17.5 12 21.5l2-4" /></svg></span>
           </button>
         ))}
         <div className="gg-end">

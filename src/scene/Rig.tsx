@@ -10,20 +10,20 @@ import { inspection, rideInput } from '../hooks/useInput'
 import { stepStance, restBlend } from './rider/motion'
 import { speedMul, pointAt, tangentAt, rightOf, UP, SPEED_SCALE, T_END, tAtZ, zMap, RIVER, LENGTH } from './path'
 import { story, STORY, stepStory, camMode, walkElapsed, storyFree, WALK_LOCK_S, gateLight } from '../store/story'
-import { film, filmCamera, filmVeil, heroAt, FILM_CUT, FILM_SEEK } from './RouteFilm'
+import { film, sign, SIGN_LOCAL, SIGN_K, FILM_ORIGIN, filmCamera, filmVeil, heroAt, FILM_CUT, FILM_SEEK } from './RouteFilm'
 import { skyUniforms } from './Sky'
 import { pointer } from '../store/pointer'
 import { facadeUniforms, groundMaterial, SUN_DIR } from './materials'
 import { INTRO } from '../config/intro'
 
-const about = { w: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Vector3(), tg: new THREE.Vector3(), rt: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() }
+const about = { w: 0, t: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Vector3(), tg: new THREE.Vector3(), rt: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() }
 
 /** Intro blend (1 = opening shot, 0 = ride camera), tweened by GSAP on Start. */
 export const intro = { mix: 1 }
 /** rear-follow camera pulled in so the rider reads ~20 % bigger (PM P1133) */
 const RIDE_ZOOM = 1.2
 /** Han River crane view (offsets before RIDE_ZOOM → 10 m back, 8 m up; stays under the cross-braces at ~10 m). Looks down at ~27°. */
-const CRANE = { dist: 12, height: 9.6, ahead: 7, lookY: -0.8, ramp: 36 }
+const CRANE = { dist: 8.6, height: 5.6, ahead: 6.8, lookY: 0.2, ramp: 36 } // owner 12/24: the rider stays the same size on the river bridges (was 12 / 9.6 high crane)
 
 const V_MAX = 0.05 * SPEED_SCALE // progress/s — constant world speed (~40 units/s) regardless of path length
 const STOP_ZONE = 0.04 // progress distance before the final stop where the bike eases to a halt
@@ -44,6 +44,7 @@ const _side = new THREE.Vector3()
 const OPERA = (() => { const t = tAtZ(-1385); return pointAt(t).addScaledVector(rightOf(tangentAt(t)), 46).setY(6) })()
 /** film environment: Seoul (gate) look dissolves into the harbour chapter above the clouds */
 const HARBOR = (() => { const c = CHAPTERS.find((x) => x.id === 'beyond') ?? CHAPTERS[CHAPTERS.length - 1]; return { sky: new THREE.Color('#a6d0f2'), skyTop: new THREE.Color('#1f6fd0'), /* owner 12/18: a real Sydney blue (the chapter's pale teal read as water) */ ground: new THREE.Color(c.ground), fog: new THREE.Color(c.fog) } })()
+const DUSK = { top: new THREE.Color('#4d5f9e'), hor: new THREE.Color('#ff9455') }
 const FILM_FOG = { near: 90, far: 1100 }
 const _snap = new THREE.Vector3()
 /** first-person eye height above the road; the rider mesh is hidden only once the blended camera is this close to the eye (no head clipping, no early pop) */
@@ -143,6 +144,9 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
       inspection.ready = inspection.active = false; s.focus = 0
       camera.position.copy(s.pos)
       camera.lookAt(s.look)
+      camera.updateMatrixWorld(); s.tmp.copy(SIGN_LOCAL).add(FILM_ORIGIN) // project the bridge sign (world anchored: it grows as the bridge comes closer)
+      sign.d = camera.position.distanceTo(s.tmp); s.tmp.project(camera)
+      sign.on = s.tmp.z < 1; sign.x = (s.tmp.x * 0.5 + 0.5) * innerWidth; sign.y = (-s.tmp.y * 0.5 + 0.5) * innerHeight; sign.s = SIGN_K / sign.d
       const pc = camera as THREE.PerspectiveCamera
       pc.fov = cam.fov; pc.updateProjectionMatrix()
       const k = THREE.MathUtils.smoothstep(film.time, FILM_CUT[0], FILM_CUT[1]) // Seoul → harbour, hidden above the clouds
@@ -151,7 +155,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
       const fog = scene.fog as THREE.FogExp2
       fog.color.copy(env.fog).lerp(HARBOR.fog, k)
       const fogFar = THREE.MathUtils.lerp(env.fogFar / env.fogK, FILM_FOG.far, k); fog.density = FOG_EXP2_K / fogFar
-      skyUniforms.uTop.value.copy(env.skyTop).lerp(HARBOR.skyTop, k); skyUniforms.uHorizon.value.copy(env.sky).lerp(HARBOR.sky, k); skyUniforms.uPuff.value = k
+      skyUniforms.uTop.value.copy(env.skyTop).lerp(HARBOR.skyTop, 1); skyUniforms.uHorizon.value.copy(env.sky).lerp(HARBOR.sky, 1); skyUniforms.uPuff.value = 1 // owner 12/24: from the gate on, only a cloud sky (no sunset band that reads as ground)
       facadeUniforms.uSky.value.copy(skyUniforms.uHorizon.value); facadeUniforms.uNight.value = 0.28 + 0.25 * THREE.MathUtils.smoothstep(fogFar, 300, 600)
       groundMaterial.color.copy(env.ground).lerp(HARBOR.ground, k)
       heroAt(film.time, s.p)
@@ -160,7 +164,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
         sun.current.position.copy(c).addScaledVector(SUN_DIR, 90)
         sun.current.target.position.copy(c); sun.current.target.updateMatrixWorld()
       }
-      if (import.meta.env.DEV || location.search.includes('debug')) Object.assign(window as unknown as object, { __cam: camera, __scene: scene, __gl: gl, __tAtZ: tAtZ, __journey: journey, __film: film })
+      if (import.meta.env.DEV || location.search.includes('debug')) Object.assign(window as unknown as object, { __sign: sign, __cam: camera, __scene: scene, __gl: gl, __tAtZ: tAtZ, __journey: journey, __film: film })
       const ci = film.time >= FILM_SEEK.mywork ? chIdx('mywork') : film.time >= FILM_SEEK.beyond ? chIdx('beyond') : chapterIndexAt(STORY.tPass)
       if (ci !== s.ch) { s.ch = ci; useUi.getState().setChapter(ci) }
       return
@@ -216,7 +220,8 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     const walkEl = walkElapsed()
     const walkW = walkEl < 0 ? 1 : reduced ? 0 : 1 - THREE.MathUtils.smoothstep(walkEl, 0.7, WALK_LOCK_S) // title screen too: the road ahead, no front face shot (owner 12/18) // opening: in the rider's eyes, then back and up behind them
     const mode = camMode()
-    if (mode && story.phase === 'pass' && !reduced) {
+    if (mode && story.auto) story.camW += (1 - story.camW) * (reduced ? 1 : damp(1.4, dt)) // owner 12/24: slow, smooth change into the rider's eyes
+    else if (mode && story.phase === 'pass' && !reduced) {
       // gate pass: position-driven, not time-driven — the move into the eyes starts PASS_IN m before the gate centre and lands PASS_OUT m past it,
       // so the long rolling approach stays on the ride camera and the crossing itself is never interrupted (ow eases both ends)
       const c = (STORY.tPass + STORY.tStop) / 2
@@ -302,6 +307,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     }
     camera.position.copy(s.pos)
     camera.lookAt(s.look)
+    sign.on = false
     if (import.meta.env.DEV || location.search.includes('debug')) Object.assign(window as unknown as object, { __cam: camera, __scene: scene, __gl: gl, __tAtZ: tAtZ, __journey: journey, __steer: steer })
 
     const pc = camera as THREE.PerspectiveCamera
@@ -309,13 +315,16 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     s.fov = reduced ? fovGoal : s.fov + (fovGoal - s.fov) * damp(4, dt)
     pc.fov = s.fov + (ovFov - s.fov) * ow
     pc.fov += (62 - pc.fov) * walkW
+    pc.fov += (36 - pc.fov) * story.about // owner 12/24: a tighter lens in the About shot keeps the side towers out of frame
     pc.updateProjectionMatrix()
 
     // ---------- environment
     gl.toneMappingExposure = 1.15 + 0.25 * Math.max(0, m) // intro face shot: a touch brighter so face/glasses/bag read
     const fog = scene.fog as THREE.FogExp2
     fog.color.copy(env.fog); fog.density = (FOG_EXP2_K * env.fogK) / env.fogFar
-    skyUniforms.uTop.value.copy(env.skyTop); skyUniforms.uHorizon.value.copy(env.sky); skyUniforms.uPuff.value = 0
+    const cloudOnly = story.phase === 'pass' && journey.current >= (STORY.tStop + STORY.tPass) / 2
+    if (cloudOnly) { skyUniforms.uTop.value.copy(HARBOR.skyTop); skyUniforms.uHorizon.value.copy(HARBOR.sky); skyUniforms.uPuff.value = 1 }
+    else { skyUniforms.uTop.value.copy(env.skyTop).lerp(DUSK.top, 0.65); skyUniforms.uHorizon.value.copy(env.sky).lerp(DUSK.hor, 0.7); skyUniforms.uPuff.value = 0 } // owner 12/24: Seoul sky = sunset
     facadeUniforms.uSky.value.copy(env.sky); facadeUniforms.uNight.value = 0.28 + 0.25 * THREE.MathUtils.smoothstep(env.fogFar, 300, 600)
     groundMaterial.color.copy(env.ground)
     if (sun.current) { // one sun for the whole journey; the shadow frustum follows the bike
@@ -325,12 +334,15 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     }
     // owner: About is a scene of its own - round to the rider's front quarter, following the mouse a little
     {
-      about.w += ((location.hash === '#about' && !film.active ? 1 : 0) - about.w) * (reduced ? 1 : damp(location.hash === '#about' ? 2.2 : 10, dt))
+      about.w += ((location.hash === '#about' && !film.active ? 1 : 0) - about.w) * (reduced ? 1 : damp(location.hash === '#about' ? 5 : 10, dt))
+      story.about = THREE.MathUtils.smoothstep(about.w, 0, 1)
+      about.t = location.hash === '#about' && !film.active ? about.t + dt : 0
       if (about.w > 1e-3) {
         const t = journey.current, tg = tangentAt(t, about.tg), rt = rightOf(tg, about.rt), c = pointAt(t, about.c).addScaledVector(rt, steer.lat)
         const narrow = innerWidth < innerHeight
-        about.pos.copy(c).addScaledVector(tg, narrow ? 5.2 : 3.6).addScaledVector(rt, 1.5 + pointer.x * 0.35); about.pos.y += 1.55 + pointer.y * 0.2
-        about.look.copy(c).addScaledVector(rt, narrow ? 0 : 1.25); about.look.y += narrow ? 0.5 : 1.0
+        // owner 12/24: front view: the rider stands at the start line facing the lens (and Gangnam); the Imae apartments stand behind them
+        about.pos.copy(c).addScaledVector(tg, narrow ? 12.5 : 10.5).addScaledVector(rt, 2.2 + pointer.x * 0.35); about.pos.y += 2.1 + pointer.y * 0.2
+        about.look.copy(c).addScaledVector(rt, narrow ? 0 : 1.6); about.look.y += narrow ? 0.5 : 1.0
         about.m.lookAt(about.pos, about.look, UP); about.q.setFromRotationMatrix(about.m)
         const w = THREE.MathUtils.smoothstep(about.w, 0, 1)
         camera.position.lerp(about.pos, w); camera.quaternion.slerp(about.q, w)

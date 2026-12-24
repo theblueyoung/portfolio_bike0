@@ -12,7 +12,8 @@ export default function AboutScene() {
   const dlg = useDialogFocus<HTMLDivElement>(true, '#about')
   const card = useRef<HTMLElement>(null)
   useEffect(() => {
-    const armed = performance.now() + 700 // the wheel flick that opened About must not close it
+    const armed = performance.now() + 700
+    const seen = () => useUi.getState().setAboutSeen() // the wheel flick that opened About must not close it
     let ty = 0
     const leave = () => { if (performance.now() < armed) return; replayWalk(); clearHash() } // scroll on = About leaves, the ride resumes
     const k = (e: KeyboardEvent) => {
@@ -32,7 +33,7 @@ export default function AboutScene() {
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
-    return () => { window.removeEventListener('keydown', k); window.removeEventListener('wheel', w); window.removeEventListener('touchstart', ts); window.removeEventListener('touchmove', tm); cancelAnimationFrame(raf) }
+    return () => { seen(); window.removeEventListener('keydown', k); window.removeEventListener('wheel', w); window.removeEventListener('touchstart', ts); window.removeEventListener('touchmove', tm); cancelAnimationFrame(raf) }
   }, [])
   const facts = t('content:about.facts', { returnObjects: true }) as unknown as { k: string; v: string }[]
   return (

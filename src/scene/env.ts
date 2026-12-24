@@ -23,9 +23,7 @@ export function envAt(t: number): Env {
   const mix = (x: number, y: number) => x + (y - x) * f
   tmp.fogFar = mix(cur.fogFar, nxt.fogFar)
   tmp.fogK = mix(cur.fogK ?? 1, nxt.fogK ?? 1)
-  tmp.dist = mix(cur.cam.dist, nxt.cam.dist)
-  tmp.height = mix(cur.cam.height, nxt.cam.height)
-  tmp.fov = mix(cur.cam.fov, nxt.cam.fov)
-  tmp.look = mix(cur.cam.look ?? 1.15, nxt.cam.look ?? 1.15)
+  const c0 = CHAPTERS[0].cam // owner 12/24: the rider keeps the size it has on the first ride screen in every chapter
+  tmp.dist = c0.dist; tmp.height = c0.height; tmp.fov = c0.fov; tmp.look = c0.look ?? 1.15
   return tmp
 }

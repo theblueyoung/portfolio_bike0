@@ -106,7 +106,7 @@ void main(){
   // stay bit-for-bit unattenuated there), ~0 on thin margins (silver edges keep the full halo), -> 1 in thick banks
   float occ = 0.;
   if (h > 0.0) {
-  vec2 cs = vec2(.0085,.0105);
+  vec2 cs = mix(vec2(.0085,.0105), vec2(.0042,.0052), uPuff); // owner 12/24: Sydney = big billowy cumulus, Seoul keeps the thin dusk streaks
   float pz = max(.07, h + .05);
   // wind: three layers on their own planes, each with its own heading and speed (veering with height = shear).
   // uTime is wall-clock seconds (keeps drifting while the film is paused), never wrapped -> no popping.
@@ -117,7 +117,7 @@ void main(){
   vec2 sxz = sun.xz * cs;
   vec2 sdv = sxz / max(length(sxz), 1e-5) * .0062;
   // light two-axis warp from decorrelated fetches (a scalar warp pushes both axes equally and draws oily contour bands)
-  vec2 wp = (vec2(fbm(uv*2.3+7.,2,evLow*2.), fbm(uv*2.3+19.,2,evLow*2.)) - .5) * .012;
+  vec2 wp = (vec2(fbm(uv*2.3+7.,2,evLow*2.), fbm(uv*2.3+19.,2,evLow*2.)) - .5) * .012 * (1. - .9 * uPuff); // Sydney: no warp = round billows, not swirls
   vec2 d45 = fbm45(uv + wp, evLow);
   float dens = d45.y;    // 5-octave shape: coverage, thickness and outline unchanged
   float dens4 = d45.x;   // its own 4-octave partial: matches the octaves of the sunward fetch below
@@ -136,7 +136,7 @@ void main(){
   vec3 aCol = mix(mix(vec3(.94,.96,1.), sunCol, .22 + low * .5), col, .3) + sunCol * fwd * (.3 + low * .3);
   col = mix(col, aCol, acov * .3 * (1. - .85 * uPuff));
   float far = 1. - smoothstep(.03,.32,h);                     // 0 overhead -> 1 at the horizon
-  cover = mix(smoothstep(.36,.8,dens), smoothstep(.5,.61,dens), uPuff) * smoothstep(.015,.2,h);   // wide ramp = soft outline; Sydney: separate, hard-edged puffs with blue between
+  cover = mix(smoothstep(.36,.8,dens), smoothstep(.38,.56,dens), uPuff) * smoothstep(.015,.2,h);   // wide ramp = soft outline; Sydney: separate, hard-edged puffs with blue between
   float thick = smoothstep(.5,.95,dens);                      // dense cores are darker and rounder
   // matched 4-vs-4 octave difference: a true directional gradient. The old 4-vs-5 form leaked the whole 5th octave
   // (mean -.017 plus its fine grain) into the lighting as sun-independent speckle; with the sun overhead (sdv -> 0)
@@ -147,7 +147,7 @@ void main(){
   // base .76 (was .7): restores the mean lift the unmatched 5th octave used to add (.51^5 * .5 * 3.4 = .059), exposure unchanged
   float lit = .76 - grad * 3.4 - thick * .3 + smoothstep(.6,.95,dens) * max(-grad, 0.) * 2.2;
   lit -= (1. - smoothstep(.36,.52,dens)) * .08;
-  lit = clamp(lit + .2 * uPuff, 0., 1.);
+  lit = clamp(lit + .08 * uPuff + .2 * uPuff * smoothstep(.45,.9,dens), 0., 1.); // Sydney: bright tops, grey-blue bellies like cumulus photos
   // aerial perspective: distant clouds lose light/shade contrast rather than just fading out
   lit = mix(lit, .6, far * .55);
   // cool blue-grey cloud bellies (not horizon beige) so towers read as volume against the blue

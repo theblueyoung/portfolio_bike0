@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from 'i18next'
 import { useUi, journey } from '../store/journey'
-import { go } from '../hooks/useHash'
 import { restBlend } from '../scene/rider/motion'
 import { useLoaded } from './Loading'
 import './intro.css'
@@ -47,7 +46,6 @@ export default function Intro() {
       {phase === 'idle' && (
         <footer className="iv-foot">
           <span>{t('ui:hintKeys')}</span>
-          <button className="iv-link" onClick={() => go('#works')}>{t('ui:explore')}</button>
         </footer>
       )}
       <p className="iv-bio" aria-hidden={phase !== 'bio'}>{t('intro:bio')}</p>

@@ -6,7 +6,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import Inst, { xf, seg, type InstItem } from './Inst'
 import { facadeUniforms, lawnMaterial, pavement } from './materials'
-import { foliage, crownGeometry, treeGeometry, bark, plantTree } from './Foliage'
+import { foliage, crownGeometry, treeGeometry, bark, plantTree as plantTreeBase } from './Foliage'
+/** owner 12/24: fuller Sydney trees - every crown clump gets two jittered, slightly larger twins */
+const _fm = new THREE.Matrix4(), _fs = new THREE.Matrix4()
+const plantTree: typeof plantTreeBase = (trunks, leaves, x, z, h, green, yaw, y0) => {
+  const n0 = leaves.length
+  plantTreeBase(trunks, leaves, x, z, h, green, yaw, y0)
+  const n1 = leaves.length
+  for (let i = n0; i < n1; i++) for (let k = 1; k <= 2; k++) {
+    const q = Math.sin((x * 12.9898 + z * 78.233 + i * 37.7 + k * 5.1)) * 43758.5453, f = q - Math.floor(q)
+    _fm.makeTranslation((f - .5) * h * .28, (((f * 7) % 1) - .3) * h * .16, (((f * 13) % 1) - .5) * h * .28)
+    _fs.makeScale(1.12, 1.05, 1.12)
+    leaves.push({ m: _fm.clone().multiply(leaves[i].m).multiply(_fs), c: leaves[i].c })
+  }
+}
 import { skyUniforms, SKY_SUN_GLSL } from './Sky'
 import { LANDMARKS } from '../config/models'
 import { TIER } from '../config/quality'
@@ -324,7 +337,7 @@ function terrainMaterial() {
       float damp_ = 1. - smoothstep(.45, 1.6, wl_ + .25 * (n21(q_ * .27 + 71.) - .5));
       vec3 sd_ = mix(vec3(.96,.88,.70), vec3(.92,.80,.62), n21(q_ * .2));
       sd_ *= 1. + .07 * sin(q_.x * 1.9 + q_.y * .5 + 6. * n21(q_ * .15)) * dn_;
-      sd_ *= 1. - .1 * smoothstep(.6, .8, n21(q_ * 3.1)) * dn_;
+      // owner 12/24: no dark scuffs on the sand
       // grain + tone variation: broad warm-golden drifts and pale bleached patches, coarse grit up close, faint heavy-mineral streaks
       float sgn_ = 1. - smoothstep(.015, .06, max(fwidth(q_.x), fwidth(q_.y)));
       sd_ *= mix(vec3(1.), vec3(1.04, 1., .9), smoothstep(.35, .75, n21(q_ * .035 + 31.)));
@@ -366,16 +379,16 @@ function terrainMaterial() {
         float cov_ = ez_ > 0. ? max(drift_, blow_ * .85) * mix(thin_, 1., drift_ * drift_) : max(bank_, (1. - smoothstep(-260.5, -259., P_.z)));
         vec3 dry_ = mix(sd_, vec3(.9, .82, .65), .3) * (.93 + .1 * n21(q_ * 2.3 + 8.));
         float halo_ = ez_ > 0. ? smoothstep(rch_ * .3, rch_, ew_) * (1. - smoothstep(rch_, rch_ + 3.5, ew_)) : 0.;
-        tc_ = mix(tc_, tc_ * vec3(1.1, 1.02, .78) + vec3(.035, .025, 0.), halo_ * .55 * flat_ * bp_);
+        // (sand halo tint removed: it read as dirty patches)
         tc_ = mix(tc_, dry_, cov_ * flat_ * bp_);
         float tb_ = smoothstep(-272., -268., P_.z + 2. * (n21(q_ * .2) - .5)) * (1. - smoothstep(-255., -249., P_.z)) * cov_;
         float tuft_ = smoothstep(.7, .8, n21(q_ * .85 + 41.)) * smoothstep(.35, .65, n21(q_ * .13 + 3.)) * tb_;
         vec3 tc2_ = vec3(.43, .46, .25) * (.8 + .3 * n21(q_ * 5.1 + 2.) * dn_ + .15 * (1. - dn_));
-        tc_ = mix(tc_, tc2_, tuft_ * .85 * flat_ * bp_);
+        tc_ = mix(tc_, tc2_, tuft_ * 0. * flat_ * bp_); // owner 12/24: no dark olive blotches on the sand
       }
       // Bondi promenade wall foot (beach face z -261.5, |x| < 148): contact occlusion where the banked sand meets the stone
       float wfd_ = max(P_.z + 261.5, 0.) + max(abs(P_.x) - 148., 0.);
-      tc_ *= 1. - .3 * (1. - smoothstep(0., 1.3, wfd_)) * step(-262.4, P_.z);
+      tc_ *= 1. - .08 * (1. - smoothstep(0., 1.3, wfd_)) * step(-262.4, P_.z);
       // contact shadow on the forecourt ground hugging the Opera podium foot
       vec2 oq_ = abs(${POD.r} * (P_.xz - ${POD.c})) - vec2(${POD.hx}, ${POD.hz});
       float od_ = length(max(oq_, 0.)) + min(max(oq_.x, oq_.y), 0.);
@@ -2043,7 +2056,7 @@ const seatY = (gy: (x: number, z: number) => number, x: number, z: number) =>
 const BODY_C = ['#d9ccb0', '#cfc0a0', '#e6dfd0', '#bfae8c', '#c8c1ad', '#c9a488', '#b5b0a4', '#8a4a35', '#7c3f2c', '#94563d'] // owner 12/18: sandstone / cream render / face brick (the pastel green, pink and blue walls read as a painting)
 const SHOP_C = ['#e6dcc6', '#d9c7a5', '#c4a27e', '#efe7d6', '#8a4a35', '#b7c1b8']
 const FLAT_C = ['#e9dfc8', '#dccfb2', '#f0ece2', '#8c4c36', '#9a5a40', '#c9b48e']
-const ROOF_C = ['#84391f', '#8e4225', '#74321b', '#84391f', '#343b47', '#6c7377', '#5f666a', '#3f4b3f'] // owner 12/18: weathered terracotta / zinc instead of salmon and white (read as painted)
+const ROOF_C = ['#84391f', '#8e4225', '#74321b', '#84391f', '#343b47', '#8a4026', '#7a3822', '#3f4b3f'] // owner 12/18: weathered terracotta / zinc instead of salmon and white (read as painted)
 const VER_C = ['#3f5248', '#6e2a24', '#2d3a4a', '#e0dcd0']
 const GREENS = ['#4f6b35', '#56733a', '#3d5a2a', '#62763f', '#4a6238']
 const TRIM = col('#ece8de'), LACE_W = col('#f0eee8'), LACE_B = col('#24282a'), CHIMNEY = col('#8a4a35'), CHIMNEY_CAP = col('#9c8f7c'), FLUE = col('#1b1916'), WHITE = col('#ffffff')
@@ -2252,6 +2265,8 @@ function buildTown() {
         items[i].c = same(src, c) ? c : src.clone()
       }
     }
+    // owner 12/24: the grey corrugated river-bank roofs read as blank slabs: every one becomes terracotta tile or slate (tile courses + tone show)
+    for (let i = bankRoof0; i < T.roof.length; i++) T.roof[i].c = new THREE.Color(rb() < .72 ? ROOF_C[Math.floor(rb() * 3)] : ROOF_C[4])
     vary(T.body, bankBody0, .86, 1.1, .045, (a, b) => brick(a) === brick(b))
     vary(T.roof, bankRoof0, .84, 1.12, .035, (a, b) => roofKind(a) === roofKind(b))
   }
@@ -2318,7 +2333,7 @@ function buildTown() {
   for (let i = 0, n = LOW ? 70 : 170; i < n; i++) {
     const beach = rt() < .3, px = (rt() * 2 - 1) * 144, pz = beach ? -256.6 - rt() * 2.7 : -266.6 - rt() ** 1.6 * 6.4
     const s = .3 + rt() * .45, rot = rt() * 6, tint = TUSS[Math.floor(rt() * TUSS.length)], keep = fbm(px * .05 + 7.7, pz * .05) + rt() * .25
-    if (Math.abs(px) < 6 || keep < .55) continue
+    if (Math.abs(px) < 6 || keep < .55 || beach || true) continue // owner 12/24: no dark clumps on the Bondi sand
     T.pine.push({ m: xf(px, H(px, pz) - s * .1, pz, s, s * .7, s, rot), c: col(tint) })
   }
   // north-shore knolls seen past the bridge (t25–28): clumped tall eucalypt stands breaking the knoll crests, so the skyline reads as
@@ -3919,9 +3934,9 @@ export default function SydneyFilm() {
         <Inst list={town.lace1} geometry={G.lace} material={mats.lace1} receive={false} />
       </group>
       <Inst list={town.plain} geometry={G.box} material={mats.plain} />
-      <Inst list={town.trunk} geometry={treeGeometry} material={northHazed(bark, 'SydTownTrunk')} />
-      <Inst list={town.leaf} geometry={crowns.round} material={northHazed(foliage, 'SydTownLeaf')} receive={false} />
-      <Inst list={town.pine} geometry={crowns.pine} material={foliage} receive={false} />
+      <Inst cast={false} list={town.trunk} geometry={treeGeometry} material={northHazed(bark, 'SydTownTrunk')} />
+      <Inst cast={false} list={town.leaf} geometry={crowns.round} material={northHazed(foliage, 'SydTownLeaf')} receive={false} />
+      <Inst cast={false} list={town.pine} geometry={crowns.pine} material={foliage} receive={false} />
       <group ref={frondRef}><Inst list={town.frond} geometry={G.frond} material={mats.frond} receive={false} /></group>
       <Inst list={built.steel} geometry={G.box} material={mats.steel} />
       <Inst list={built.stone} geometry={G.box} material={mats.stone} />

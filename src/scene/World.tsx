@@ -1,3 +1,4 @@
+import StartMountains from './StartMountains'
 import IntroPark from './IntroPark'
 import ContactShadow from './ContactShadow'
 import Streetscape from './Streetscape'
@@ -278,6 +279,7 @@ export default function World() {
       <Streetscape />
       <ContactShadow />
       <IntroPark />
+      <StartMountains />
       <Landmarks />
       <Signs />
     </>

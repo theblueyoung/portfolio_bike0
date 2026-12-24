@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { journey, useUi } from './journey'
-import { tAtZ, SYD_T, T_STOP, T_PASS, T_END, LENGTH, speedMul } from '../scene/path'
+import { tAtZ, tAtWorldZ, RIVER, SYD_T, T_STOP, T_PASS, T_END, LENGTH, speedMul } from '../scene/path'
 import { film, FILM_END, FILM_SEEK, FILM_START_SPEED } from '../scene/RouteFilm'
 import { CHAPTERS } from '../data/chapters'
 
@@ -16,13 +16,14 @@ export type Phase = 'ride' | 'stop' | 'pass' | 'gallery' | 'flight' | 'land' | '
 export const WALK_LOCK_S = 3.4 // owner 12/18: no walk; the opening is a first-person view that pulls back behind the rider (was 8 // 2 s welcome + 6 s WalkMount (Glb.tsx WALK_AT / WALK_LEN)
 export const STORY = {
   tStop: T_STOP, tPass: T_PASS, tLand: tAtZ(-1345), // legacy stop 10 m before the gate centre; the pass ends 10 m past it (= film origin)
+  tAuto: Math.max(tAtWorldZ(RIVER.zSouth), tAtWorldZ(RIVER.zNorth)), // owner 12/24: from the end of the Han bridge the rider rides by itself (first person) up to the gate
   tApproach: T_STOP - 110 / LENGTH, // the rolling first-person approach starts ~120 m before the gate (≈5 s of easing from full speed)
   floor: SYD_T[1], // legacy: after the old flight the bike could not roll back into the transition window
   stopHold: 0.9, pass: 4.2, swapVeil: 0.45, gather: 2.4, fly: 8.5, land: 1.8, hover: 1.2, height: 26,
 }
 
 /** seek: pending film time for a jump (-1 = derive from the jump target); kick: decaying white veil that masks world ↔ film swaps */
-export const story = { phase: 'ride' as Phase, pt: 0, from: 0, v0: 0, dur: 0, u: 0, lift: 0, pitch: 0, cloud: 0, wash: 0, camW: 0, fp: false, room: false, seek: -1, kick: 0 }
+export const story = { phase: 'ride' as Phase, pt: 0, from: 0, v0: 0, dur: 0, u: 0, lift: 0, pitch: 0, cloud: 0, wash: 0, camW: 0, fp: false, auto: false, about: 0, room: false, seek: -1, kick: 0 }
 /**
  * works: in-flight works carousel (film held at FLIGHT.works, first person, before the cloud whiteout) — separate from the menu `gallery`.
  * cue: legacy field, always null — the left turn after the bridge is automatic (no hold, no gesture cue).
@@ -40,7 +41,7 @@ export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gal
  *          turn (t36–40); with the `fast` taper the rate is back to exactly 1× at t37 → original home timing
  *  left: legacy (-1 = no hold): the manual left hold is gone, the turn is part of the route
  */
-export const FLIGHT = { works: 1.6, contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
+export const FLIGHT = { works: 1.5, /* owner 12/24: the works appear straight after the gate, over plain cloud */ contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
 /** hot film pacing state: rate = current film speed multiplier; hold = film time being waited at (-1 none); done flags = holds already passed
  *  (leftDone is legacy and always true) */
 export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, contactDone: false, leftDone: true, heldAt: 0 }
@@ -82,7 +83,10 @@ export function setPhase(p: Phase) {
 const setRoom = (v: boolean) => { story.room = v; if (useStory.getState().room !== v) useStory.setState({ room: v }) }
 export const storyFree = () => !useStory.getState().walk && (story.phase === 'ride' || (story.phase === 'done' && !story.room))
 /** input is ignored during the intro walk, every scripted beat, the film and the final room */
-export const inputLocked = () => !storyFree()
+/** owner 12/24: the route runs by itself up to the end of the left curve; from there on the visitor scrolls the street (film time follows the wheel) */
+export const MANUAL_T = 1e9 // owner 12/24: after Get in touch the whole film flies on by itself (manual ride removed)
+export const manualFilm = () => film.active && story.phase === 'flight' && film.time >= MANUAL_T - 1e-3
+export const inputLocked = () => !storyFree() && !manualFilm()
 
 // ---------- gallery (menu)
 export const openGallery = () => useStory.setState({ gallery: true })
@@ -114,7 +118,7 @@ const sm = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c 
 export const gateLight = () => story.phase === 'pass' ? sm(story.pt / 1.5) : film.active ? 1 - sm((film.time - 7.4) / 3) : 0
 
 export const camMode = (): 'fp' | null =>
-  story.phase === 'pass' || story.phase === 'gallery' || story.phase === 'contact' ? 'fp' : null
+  (story.auto && journey.current >= (STORY.tAuto + STORY.tStop) / 2) /* owner 12/24: first person from midway between the bridge end and the gate */ || story.phase === 'pass' || story.phase === 'gallery' || story.phase === 'contact' ? 'fp' : null
 
 const chStart = (id: string) => CHAPTERS.find((c) => c.id === id)?.start ?? 2
 /** film time for a jump target past the gate (menu chapters keep their place in the story) */
@@ -127,7 +131,7 @@ function finishFilm() { film.time = FILM_END; setRoom(true); setPhase('done'); h
 /** start (or seek) the film. `veil` masks a jump cut; the natural pass → film hand-over brings its own veil. */
 function enterFilm(time: number, veil = true) {
   story.lift = story.cloud = story.pitch = story.u = 0
-  story.seek = -1
+  story.seek = -1; story.auto = false
   if (veil) story.kick = 1
   film.active = true; film.time = useUi.getState().reduced ? FILM_END : Math.min(FILM_END, Math.max(0, time)) // reduced motion: straight to the room
   resetFlight(film.time) // a seek past a hold skips it; landing before it re-arms it
@@ -136,7 +140,7 @@ function enterFilm(time: number, veil = true) {
   else { setPhase('flight'); holdAtPass() }
 }
 function exitFilm() {
-  film.active = false; film.time = 0; story.kick = 1; story.camW = 0; story.fp = false
+  film.active = false; film.time = 0; story.kick = 1; story.camW = 0; story.fp = false; story.auto = false
   resetFlight(0)
   setRoom(false)
 }
@@ -175,8 +179,18 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
  * for the automatic turn, constant-deceleration arrival at the works hold (rate ∝ √distance → stops exactly on the hold time, no
  * overshoot), and a smoothstep ramp back up after its release. No other hold: the film runs unattended from the carousel to the room.
  */
-function advanceFilm(dt: number) {
+const manual = { v: 0, on: false }
+const R_HOME = 0.83
+let autoV = 0
+const AUTO_V = 14 / LENGTH // ~14 m/s (owner 12/24: the ride after the bridge was too fast)
+function advanceFilm(dt: number, imp = 0) {
   const t = film.time
+  if (t < MANUAL_T - 1) manual.on = false
+  if (t >= MANUAL_T - 1e-3 && flight.hold < 0) { // scroll-driven
+    if (!manual.on) { manual.on = true; manual.v = Math.min(1.2, flight.rate) } // carries the automatic speed in, then glides to a stop: wheel / swipe impulse -> speed, with a soft glide when the hand stops
+    manual.v = Math.min(3, manual.v + Math.max(0, imp) * 90); manual.v *= Math.exp(-2.2 * dt)
+    flight.rate = manual.v; film.time = Math.min(FILM_END, Math.max(MANUAL_T, t + manual.v * dt)); return
+  }
   const next = !flight.worksDone && t <= FLIGHT.works + 1e-3 ? FLIGHT.works : !flight.contactDone && t <= FLIGHT.contact + 1e-3 ? FLIGHT.contact : -1
   if (flight.hold >= 0) { film.time = flight.hold; flight.rate = 0; return } // waiting for the user
   const [a, b] = FLIGHT.fast
@@ -184,12 +198,13 @@ function advanceFilm(dt: number) {
   const cruise = 1 + (FLIGHT.rate - 1) * sm((t - a) / 1.8) * (1 - sm((t - (b - 1.8)) / 1.8))
     + (FLIGHT.sydneyRate - FLIGHT.rate) * sm((t - s0) / (s1 - s0)) * (1 - sm((t - e0) / (e1 - e0)))
   const sea = 0.6 * sm((t - 3.5) / 2) * (1 - sm((t - 12) / 3)) // the open-sea approach is kept short
-  const glebe = 1.1 * sm((t - 41) / 2) * (1 - sm((t - 47) / 2)) // owner 12/18: the street after the left turn comes up sooner
+  const glebe = 0.5 * sm((t - 41) / 2) * (1 - sm((t - 47) / 2)) // owner 12/18: the street after the left turn comes up sooner
   flight.ramp = Math.min(1, flight.ramp + dt / FLIGHT.accel)
   const settle = 1 + sm((t - 33.5) / 1) * (1 - sm((t - 41.5) / 1.5)) // owner 12/18 (later): the left turn into Glebe runs twice as fast // owner 12/18: the hero eases almost to a stop while the camera travels over them into first person
-  const land = 1 + sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/18: the descent onto Bondi takes half as long
+  const land = 1 + 0.45 * sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/24: gentler descent (was 1 + …, a plunge) // owner 12/18: the descent onto Bondi takes half as long
   const takeoff = 0.5 + 0.5 * sm((t - 7.4) / 2.5) // owner: the rise from the gate into the clouds runs at half speed
-  let r = (cruise + glebe + sea) * takeoff * settle * land * Math.max(0.04, sm(flight.ramp))
+  const after = 1 - 0.45 * sm((t - 31.2) / 1.2) * (1 - sm((t - 45) / 3)) // owner 12/24: after Get in Touch the ride is much slower
+  let r = (cruise + glebe + sea) * takeoff * settle * land * after * Math.max(0.04, sm(flight.ramp))
   if (next >= 0) {
     const left = next - t
     if (left <= 1e-3) {
@@ -197,8 +212,9 @@ function advanceFilm(dt: number) {
       setUi(next === FLIGHT.works, next === FLIGHT.contact)
       return
     }
-    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 3.2 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
+    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 5.5 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
   }
+  r = r + (R_HOME * Math.max(0.04, sm(flight.ramp)) - r) * sm((t - 41) / 2) // owner 12/24: the street, the yard and the window are crossed at one even speed
   flight.rate = r
   film.time = Math.min(next >= 0 ? next : FILM_END, t + dt * r)
 }
@@ -209,7 +225,7 @@ export function stepStory(dt: number, reduced: boolean) {
   story.kick = Math.max(0, story.kick - dt / 0.7)
   if (journey.target !== T_END) story.seek = -1 // Skip replaced by a menu jump
   // ---------- menu jump / Skip (reduced motion lands the jump in Rig in one frame and clears `fast`: inside the film any move off the pass point is a jump)
-  const filmJump = film.active && (journey.fast || journey.current !== STORY.tPass)
+  const filmJump = film.active && !manualFilm() && (journey.fast || journey.current !== STORY.tPass)
   if (journey.fast || filmJump) {
     if (film.active) { // inside the film: seek, or leave it for Seoul (the bike eases back from the gate)
       if (wantsFilm()) enterFilm(filmTimeFor(journey.target))
@@ -227,6 +243,11 @@ export function stepStory(dt: number, reduced: boolean) {
   let wash = 0
   switch (story.phase) {
     case 'ride':
+      if (!journey.fast && !reduced && journey.current >= STORY.tAuto) { // automatic ride, eased up from the current speed
+        if (!story.auto) { story.auto = true; autoV = Math.max(0, journey.velocity) }
+        autoV += (AUTO_V - autoV) * (1 - Math.exp(-1.2 * dt))
+        drive(journey.current + autoV * dt)
+      } else if (story.auto && journey.current < STORY.tAuto - 0.002) story.auto = false
       if (!journey.fast && journey.current >= STORY.tApproach && journey.velocity > 0) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
         const v0 = journey.velocity * speedMul(journey.current), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
@@ -249,16 +270,18 @@ export function stepStory(dt: number, reduced: boolean) {
     case 'pass': { // cubic Hermite: starts at the rider's speed, ends rolling at FILM_START_SPEED (the film continues from it)
       const D = story.dur || STORY.pass, u = Math.min(1, story.pt / D), u2 = u * u, u3 = u2 * u
       drive((2 * u3 - 3 * u2 + 1) * story.from + (u3 - 2 * u2 + u) * D * story.v0 + (-2 * u3 + 3 * u2) * STORY.tPass + (u3 - u2) * D * (0.5 * FILM_START_SPEED / LENGTH))
-      wash = sm((story.pt - (D - STORY.swapVeil)) / STORY.swapVeil) // white just as the world swaps for the film
+      const mid = (STORY.tStop + STORY.tPass) / 2, dm = Math.abs(journey.current - mid) * LENGTH // metres from the gate centre
+      wash = Math.max(sm((story.pt - (D - STORY.swapVeil)) / STORY.swapVeil), 0.92 * (1 - sm((dm - 3) / 6))) // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
       if (u >= 1) { hold(STORY.tPass); enterFilm(0, false) }
       break
     }
     case 'gallery': hold(STORY.tPass); break
     case 'flight': {
       if (!film.active) { setPhase('ride'); break }
+      const imp = journey.impulse // read before hold() clears it: scroll after the curve drives the film
       hold(STORY.tPass)
       const paused = useStory.getState().gallery || useUi.getState().menuOpen // menu / gallery open: the film waits
-      if (!paused) advanceFilm(dt)
+      if (!paused) advanceFilm(dt, imp)
       if (film.time >= FILM_END) finishFilm()
       break
     }

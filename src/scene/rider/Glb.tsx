@@ -1,5 +1,6 @@
 import { Component, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
-import { useUi } from '../../store/journey'
+import { useUi, journey } from '../../store/journey'
+import { useStory } from '../../store/story'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -186,6 +187,10 @@ const url = (p: string) => import.meta.env.BASE_URL + p
 export const preloadModels = () => { for (const p of [MODELS.bike, MODELS.character]) if (p) useGLTF.preload(url(p)) }
 const shadows = (o: THREE.Object3D) => o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = false } })
 
+/** the loaded bike, so the rider's hands can find its grips */
+const bikeRoot: { obj: THREE.Object3D | null } = { obj: null }
+const GRIP = 0.2, GRIP_Y = 1.15, GRIP_Z = -0.43 // bike-local grip centres (x = ±GRIP), a touch behind the grip mesh so the palm wraps it
+
 /** Bike GLB: spins nodes named Wheel_F / Wheel_R / Crank (optional Pedal_L / Pedal_R stay level). */
 export function GlbBike({ path }: { path: string }) {
   const { scene } = useGLTF(url(path))
@@ -199,6 +204,7 @@ export function GlbBike({ path }: { path: string }) {
     if (n.pl) n.pl.rotation.x = -c
     if (n.pr) n.pr.rotation.x = -c
   })
+  useLayoutEffect(() => { bikeRoot.obj = obj; return () => { if (bikeRoot.obj === obj) bikeRoot.obj = null } }, [obj])
   return <primitive object={obj} />
 }
 
@@ -345,6 +351,82 @@ function useLookAtPointer(obj: THREE.Object3D) {
     }
   })
 }
+/** two-bone arm IK: both hands sit on the grips (the clip's own hands float off the bars); keeps the clip's elbow direction */
+/** owner 12/24: ready stance - at the start line (About, the walk-out, before the first scroll) the rider stands with both feet down beside the bike; it eases back to pedalling once the ride moves */
+const FOOT_X = 0.3, FOOT_Y = 0.05, FOOT_Z = 0.02 // bike-local ground contact points (x = ±FOOT_X)
+function useFootDown(obj: THREE.Object3D) {
+  const legs = useMemo(() => (['l'] as const).map(  /* owner 12/24: only ever ONE foot down when stopping / stopped */(side) => {
+    const f = (n: string) => { let b: THREE.Object3D | undefined; obj.traverse((o) => { if (!b && (o as THREE.Bone).isBone && boneName(o) === n + '_' + side) b = o }); return b }
+    return { up: f('thigh'), lo: f('calf'), foot: f('foot'), sx: side === 'l' ? -1 : 1 }
+  }), [obj])
+  const m = useMemo(() => ({ A: new THREE.Vector3(), B: new THREE.Vector3(), C: new THREE.Vector3(), T: new THREE.Vector3(), E: new THREE.Vector3(), a: new THREE.Vector3(), p: new THREE.Vector3(),
+    q: new THREE.Quaternion(), w: new THREE.Quaternion(), pq: new THREE.Quaternion() }), [])
+  const st = useRef(0)
+  const aim = (bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, goal: THREE.Vector3) => {
+    m.q.setFromUnitVectors(m.a.copy(to).sub(from).normalize(), m.p.copy(goal).sub(from).normalize())
+    bone.getWorldQuaternion(m.w); m.w.premultiply(m.q)
+    bone.parent!.getWorldQuaternion(m.pq); bone.quaternion.copy(m.pq.invert().multiply(m.w))
+    bone.updateMatrixWorld(true)
+  }
+  useFrame((_, dt) => {
+    const bike = bikeRoot.obj
+    if (!bike || film.active) { st.current = 0; return }
+    const ui = useUi.getState()
+    const ready = ui.started ? (location.hash === '#about' || useStory.getState().walk || Math.abs(journey.velocity) < 0.0008) : true
+    st.current += ((ready ? 1 : 0) - st.current) * (1 - Math.exp(-(ready ? 5 : 7) * dt))
+    const w = st.current * st.current * (3 - 2 * st.current)
+    if (w < 0.01) return
+    bike.updateMatrixWorld(true); obj.updateMatrixWorld(true)
+    for (const { up, lo, foot, sx } of legs) {
+      if (!up || !lo || !foot) continue
+      up.getWorldPosition(m.A); lo.getWorldPosition(m.B); foot.getWorldPosition(m.C)
+      m.T.set(sx * FOOT_X, FOOT_Y, FOOT_Z); bike.localToWorld(m.T)
+      m.T.lerpVectors(m.C, m.T, w)
+      const l1 = m.A.distanceTo(m.B), l2 = m.B.distanceTo(m.C)
+      const d = THREE.MathUtils.clamp(m.A.distanceTo(m.T), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+      m.a.copy(m.T).sub(m.A).normalize()
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(l1 * l1 - x * x, 0))
+      m.p.copy(m.B).sub(m.A); m.p.addScaledVector(m.a, -m.p.dot(m.a)).normalize() // knee keeps the side the clip put it
+      m.E.copy(m.A).addScaledVector(m.a, x).addScaledVector(m.p, h)
+      aim(up, m.A, m.B, m.E)
+      lo.getWorldPosition(m.B); foot.getWorldPosition(m.C)
+      aim(lo, m.B, m.C, m.T)
+    }
+  })
+}
+function useGripHands(obj: THREE.Object3D) {
+  const arms = useMemo(() => (['l', 'r'] as const).map((side) => {
+    const f = (n: string) => { let b: THREE.Object3D | undefined; obj.traverse((o) => { if (!b && (o as THREE.Bone).isBone && boneName(o) === n + '_' + side) b = o }); return b }
+    return { up: f('upperarm'), lo: f('lowerarm'), hand: f('hand'), sx: side === 'l' ? -1 : 1 }
+  }), [obj])
+  const m = useMemo(() => ({ A: new THREE.Vector3(), B: new THREE.Vector3(), C: new THREE.Vector3(), T: new THREE.Vector3(), E: new THREE.Vector3(), a: new THREE.Vector3(), p: new THREE.Vector3(),
+    q: new THREE.Quaternion(), w: new THREE.Quaternion(), pq: new THREE.Quaternion() }), [])
+  const aim = (bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, goal: THREE.Vector3) => {
+    m.q.setFromUnitVectors(m.a.copy(to).sub(from).normalize(), m.p.copy(goal).sub(from).normalize())
+    bone.getWorldQuaternion(m.w); m.w.premultiply(m.q)
+    bone.parent!.getWorldQuaternion(m.pq); bone.quaternion.copy(m.pq.invert().multiply(m.w))
+    bone.updateMatrixWorld(true)
+  }
+  useFrame(() => {
+    const bike = bikeRoot.obj
+    if (!bike || film.active) return
+    bike.updateMatrixWorld(true); obj.updateMatrixWorld(true)
+    for (const { up, lo, hand, sx } of arms) {
+      if (!up || !lo || !hand) continue
+      up.getWorldPosition(m.A); lo.getWorldPosition(m.B); hand.getWorldPosition(m.C)
+      m.T.set(sx * GRIP, GRIP_Y, GRIP_Z); bike.localToWorld(m.T)
+      const l1 = m.A.distanceTo(m.B), l2 = m.B.distanceTo(m.C)
+      const d = THREE.MathUtils.clamp(m.A.distanceTo(m.T), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+      m.a.copy(m.T).sub(m.A).normalize()
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(l1 * l1 - x * x, 0))
+      m.p.copy(m.B).sub(m.A); m.p.addScaledVector(m.a, -m.p.dot(m.a)).normalize() // elbow stays on the side the clip put it
+      m.E.copy(m.A).addScaledVector(m.a, x).addScaledVector(m.p, h)
+      aim(up, m.A, m.B, m.E)
+      lo.getWorldPosition(m.B); hand.getWorldPosition(m.C)
+      aim(lo, m.B, m.C, m.T) // lower arm points its wrist at the grip
+    }
+  })
+}
 const UP_Y = new THREE.Vector3(0, 1, 0), RIGHT_X = new THREE.Vector3()
 
 export function GlbCharacter({ path }: { path: string }) {
@@ -405,6 +487,8 @@ export function GlbCharacter({ path }: { path: string }) {
     if (rig) { if (on) applyHeroRig(rig, obj, Math.max(0, film.time), sm(film.time, 0, HERO_BLEND)) }
     else if (on !== fell.current) { fell.current = on; applyHeroFallback(obj, on) }
   })
+  useGripHands(obj)
+  useFootDown(obj)
   const neckSeat = useMemo(() => seatNeck(obj), [obj])
   useFrame(() => neckSeat?.()) // registered last: runs after the mixer / hero rig above
   useLookAtPointer(obj)
