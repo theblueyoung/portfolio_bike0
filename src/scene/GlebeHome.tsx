@@ -677,8 +677,11 @@ function build() {
       add(t: Tpl, m: THREE.Matrix4, col: THREE.ColorRepresentation, a = 1, uvr?: readonly number[]) {
         super.add(t, m, col, a, uvr)
         const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), h = Math.sin(e[12] * 12.9898 + e[13] * 78.233 + e[14] * 37.719) * 43758.5453, f = h - Math.floor(h)
-        const j = new THREE.Matrix4().makeTranslation((f - .5) * s * .7, (((f * 7) % 1) - .5) * s * .5, (((f * 13) % 1) - .5) * s * .7)
-        super.add(t, j.multiply(m).multiply(new THREE.Matrix4().makeRotationY(1.1 + f * 2)), col, a, uvr)
+        for (const q of [0, 1.7]) { // owner 12/24: twice again: two jittered twins per card
+          const g = (f * (7 + q * 5)) % 1
+          const j = new THREE.Matrix4().makeTranslation((g - .5) * s * .8, (((g * 7) % 1) - .5) * s * .55, (((g * 13) % 1) - .5) * s * .8)
+          super.add(t, j.multiply(m).multiply(new THREE.Matrix4().makeRotationY(1.1 + q + g * 2)), col, a, uvr)
+        }
       }
     }(false), // LEAF-DETAIL: alpha-tested panicle / compound-leaf cards (one extra draw call)
     glaze: new Bag(), // WINDOW-GLAZING: closed terrace window panes with angle-dependent sky / jacaranda reflections (one extra draw call)

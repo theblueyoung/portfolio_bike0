@@ -10,7 +10,31 @@ function rng(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5
 const col = (h: string) => new THREE.Color(h)
 // promenade centre-lines: x as a function of z (they leave the road near z=14 and wind away into the grove)
 const PATHS = [(z: number) => -7.5 - (z - 12) * 0.32 - Math.sin((z - 12) * 0.09) * 3, (z: number) => 7.5 + (z - 12) * 0.32 + Math.sin((z - 12) * 0.09) * 3]
-const Z0 = 12, Z1 = 120
+const Z0 = 12, Z1 = 112
+
+/** Arts-centre style hall at the end of the promenade, right in front of the mountains: stone podium, glazed hall, colonnade, a brimmed hat roof. */
+function ArtsHall() {
+  const M = useMemo(() => ({
+    stone: new THREE.MeshStandardMaterial({ color: '#d9cdb8', roughness: 0.92 }),
+    glass: new THREE.MeshStandardMaterial({ color: '#35454f', roughness: 0.25, metalness: 0.4 }),
+    roof: new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.7, side: THREE.DoubleSide }),
+    fin: new THREE.MeshStandardMaterial({ color: '#efe8da', roughness: 0.85 }),
+  }), [])
+  const fins = useMemo(() => Array.from({ length: 15 }, (_, i) => -28 + i * 4), [])
+  return (
+    <group position={[0, 0, 128]} rotation={[0, 0, 0]}>
+      <mesh position={[0, 2, 0]} material={M.stone}><boxGeometry args={[110, 4, 46]} /></mesh>
+      <mesh position={[0, 11, 0]} material={M.stone}><boxGeometry args={[78, 14, 30]} /></mesh>
+      <mesh position={[0, 10, -15.2]} material={M.glass}><boxGeometry args={[70, 10, 0.6]} /></mesh>
+      {fins.map((x) => <mesh key={x} position={[x, 9, -16.6]} material={M.fin}><boxGeometry args={[1.1, 16, 2.2]} /></mesh>)}
+      <mesh position={[-52, 8, 0]} material={M.stone}><boxGeometry args={[26, 12, 28]} /></mesh>
+      <mesh position={[52, 8, 0]} material={M.stone}><boxGeometry args={[26, 12, 28]} /></mesh>
+      <mesh position={[0, 20.5, 0]} material={M.roof}><cylinderGeometry args={[12, 12, 6, 40]} /></mesh>
+      <mesh position={[0, 16.2, 0]} material={M.roof}><cylinderGeometry args={[12, 40, 4.4, 48, 1, true]} /></mesh>
+      <mesh position={[0, 23.8, 0]} material={M.roof}><cylinderGeometry args={[2, 12, 1.4, 40]} /></mesh>
+    </group>
+  )
+}
 
 export default function StartPark() {
   const geo = useMemo(() => ({ crown: crownGeometry(), trunk: new THREE.CylinderGeometry(0.13, 0.2, 1.4, 6), box: new THREE.BoxGeometry(1, 1, 1), pole: new THREE.CylinderGeometry(1, 1, 1, 6) }), [])
@@ -20,7 +44,7 @@ export default function StartPark() {
     const nearPath = (x: number, z: number) => PATHS.some((p) => Math.abs(x - p(z)) < 3.4)
     for (let i = 0; i < 520; i++) {
       const side = r() < 0.5 ? -1 : 1, z = Z0 + 2 + Math.pow(r(), 0.85) * (Z1 - Z0), x = side * (6.5 + Math.pow(r(), 1.2) * 70)
-      if (nearPath(x, z)) continue
+      if (nearPath(x, z) || (z > 44 && Math.abs(x) < 38)) continue // keep a clear view of the hall
       const s = 1.1 + r() * 1.9
       trunks.push({ m: xf(x, 0.7 * s, z, s, s, s), c: col('#6e5640') })
       trees.push({ m: xf(x, 2.6 * s, z, s * 1.2, s * 1.3, s * 1.2, r() * 3), c: greens[Math.floor(r() * greens.length)].clone().multiplyScalar(0.85 + r() * 0.3) })
@@ -42,6 +66,7 @@ export default function StartPark() {
   const m = useMemo(() => mat('#ffffff', { rough: 1 }), [])
   return (
     <>
+      <ArtsHall />
       <Inst list={L.path} geometry={geo.box} material={m} cast={false} />
       <Inst list={L.wood} geometry={geo.box} material={m} cast={false} />
       <Inst list={L.steel} geometry={geo.box} material={m} cast={false} />

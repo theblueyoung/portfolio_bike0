@@ -2281,12 +2281,17 @@ function buildTown() {
   const step = LOW ? 22 : 15
   const capes = (x: number, z: number) => { const f = field(x, z); return f.urban > .5 && f.h > 2 ? f.h : null }
   const hills = (x: number, z: number) => (z < -345 && harbourWater(x, z) > -4 ? null : H(x, z))
+  const rh = rng(8801)
   for (const sd of [-1, 1]) {
     const lo = (a: number, b: number) => (sd > 0 ? a : -b), hi = (a: number, b: number) => (sd > 0 ? b : -a)
     scatter(T, r, lo(165, 460), hi(165, 460), -160, -258, step, capes, () => 0)
     scatter(T, r, lo(338, 620), hi(338, 620), -292, -362, step, hills, yawIn)
     scatter(T, r, lo(342, 620), hi(342, 620), -374, -504, step, hills, yawIn)
     scatter(T, r, lo(335, 620), hi(335, 620), -518, -600, step, NGR, () => 0)
+    // owner 12/24: twice the houses on the hills behind the bridge - interleaved rows on their own RNG stream (nothing else shifts)
+    scatter(T, rh, lo(344, 620), hi(344, 620), -382, -500, step, hills, yawIn)
+    scatter(T, rh, lo(343, 620), hi(343, 620), -526, -606, step, NGR, () => 0)
+    scatter(T, rh, lo(345, 620), hi(345, 620), -606, -700, step, NGR, () => 0)
   }
   // Bondi Park: two rows of Norfolk pines along the promenade, Moreton Bay figs on the slope
   // BONDI-PINES: staggered heights, alternating along each row, offset between the two rows and opposite across x = 0, so the mirrored

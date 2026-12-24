@@ -131,7 +131,7 @@ const HOME_POS = new THREE.Vector3(-130.75, 4.62, -549.75) // just inside the do
  *  leaving calm blank wall behind the title while the full hearth stays in frame */
 const HOME_LOOK = new THREE.Vector3(-135.5, 4.55, -550.2) // back wall, a little right of the window centre so the hearth (right wall) is in frame
 /** HEARTH-FRAME: desktop eases 62° → 43° with wHome (windows + fireplace compressed behind "Thank you"); narrow mobile keeps 62° */
-const HOME_FOV = 44 // owner 12/24: closer final framing
+const HOME_FOV = 36 // owner 12/24: closer final framing
 const HOME_YAW = homeYaw(HOME_POS, HOME_LOOK)
 const HOME_PITCH = Math.atan2(HOME_LOOK.y - HOME_POS.y, Math.hypot(HOME_LOOK.x - HOME_POS.x, HOME_LOOK.z - HOME_POS.z))
 /** PORTRAIT-WINDOW: on portrait screens the final eye backs off so the window (screen left) and the fireplace both fit the narrow frame */

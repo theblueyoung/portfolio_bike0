@@ -27,7 +27,11 @@ export default function CloudPuffs() {
     const p = new THREE.Points(geo, mat); p.frustumCulled = false; p.renderOrder = 3
     return p
   }, [])
-  useFrame(({ camera }) => {
+  useFrame(({ camera }, dt) => {
+    // owner 12/24: the clouds never stop - they keep drifting past, also while the film waits on the works
+    const a = pts.geometry.getAttribute('position') as THREE.BufferAttribute
+    for (let i = 0; i < a.count; i++) { let z = a.getZ(i) + 7 * Math.min(dt, 0.05); if (z > 40) z -= 260; a.setZ(i, z) }
+    a.needsUpdate = true
     g.current.visible = (story.phase === 'pass' && camera.position.z < GATE_Z - 2) || (film.active && film.time < 4)
   })
   return <group ref={g} position={FILM_ORIGIN} visible={false}><primitive object={pts} /></group>

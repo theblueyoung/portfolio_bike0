@@ -180,7 +180,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
  * overshoot), and a smoothstep ramp back up after its release. No other hold: the film runs unattended from the carousel to the room.
  */
 const manual = { v: 0, on: false }
-const R_HOME = 0.83
+const R_HOME = 0.55
 let autoV = 0
 const AUTO_V = 16 / LENGTH // ~16 m/s (owner 12/24: the ride after the bridge was too fast)
 function advanceFilm(dt: number, imp = 0) {
