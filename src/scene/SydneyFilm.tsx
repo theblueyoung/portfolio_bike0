@@ -2291,11 +2291,12 @@ function buildTown() {
   for (const z of [-269, -276]) for (let x = 16; x < 150; x += LOW ? 22 : 15) for (const sd of [-1, 1]) {
     const px = sd * (x + (r() - .5) * 4), pz = z + (r() - .5) * 2
     const k = Math.round((x - 16) / (LOW ? 22 : 15)), tall = (k + (z < -272 ? 1 : 0) + (sd > 0 ? 1 : 0)) % 2
-    pine(T, px, H(px, pz) - .2, pz, (18 + r() * 6) * (tall ? 1.1 : .88))
+    if (k % 2 === 0) pine(T, px, H(px, pz) - .2, pz, (18 + r() * 6) * (tall ? 1.1 : .88)) // owner 12/25: half the pines
+    else r()
   }
   for (let i = 0; i < (LOW ? 8 : 16); i++) {
     const px = (r() < .5 ? -1 : 1) * (22 + r() * 120), pz = -268 - r() * 13
-    plantTree(T.trunk, T.leaf, px, pz, 9 + r() * 4, '#3d5a2a', r() * 6, H(px, pz) - .2)
+    if (i % 2 === 0) plantTree(T.trunk, T.leaf, px, pz, 9 + r() * 4, '#3d5a2a', r() * 6, H(px, pz) - .2) // owner 12/25: half the figs
   }
   // street trees: the camera street (x ±6) and the cross street
   for (let z = -300; z > -362; z -= LOW ? 18 : 12) if (Math.abs(z + 325) > 8) for (const sd of [-1, 1]) plantTree(sink.trunk, sink.leaf, sd * 6, z, 6 + r() * 2, '#56733a', r() * 6, H(sd * 6, z))
@@ -2358,7 +2359,7 @@ function buildTown() {
   // botanic garden: groves of big figs and mixed trees round open lawns, a palm avenue along the flight line, and mixed shrub /
   // flower borders following the walks (own RNG streams, instances only)
   const rg = rng(2203), GG = ['#4f7236', '#648542', '#6f9148', '#587a44', '#8a9846', '#a39748']
-  for (let i = 0, n = LOW ? 173 : 413; i < n; i++) { // owner 12/24: a third fewer garden trees
+  for (let i = 0, n = LOW ? 87 : 207; i < n; i++) { // owner 12/24: a third fewer garden trees
     const px = GARDEN.x0 + 4 + rg() * (GARDEN.x1 - GARDEN.x0 - 8), pz = GARDEN.z0 - 3 - rg() * (GARDEN.z0 - GARDEN.z1 - 6)
     const far = Math.abs(px) > 48, h = (far ? 9 : 6) + rg() * (far ? 9 : 6), rot = rg() * 6, tint = GG[Math.floor(rg() * GG.length)], palm = rg() < .14
     if (fbm(px * .03 + 1.7, pz * .03 + 4.2) + rg() * .2 + (far ? .07 : 0) < .46) continue

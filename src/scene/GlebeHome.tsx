@@ -2,7 +2,6 @@ import { skyUniforms } from './Sky'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { film } from './RouteFilm'
 import { xf, seg } from './Inst'
 import { TIER } from '../config/quality'
 
@@ -4674,7 +4673,7 @@ function build() {
   // BLOOM-DENSITY: every jacaranda carries far more blossom. Each lavender card (6 vertices) gets extra copies turned about the
   // vertical and scattered around it, a little lower on average so the trusses hang; own random stream, leaf / hedge cards untouched.
   {
-    const b = bags.bloom, n0 = b.p.length / 3, dr = rng(4242), EXTRA = 2
+    const b = bags.bloom, n0 = b.p.length / 3, dr = rng(4242), EXTRA = 1 // owner 12/25: two thirds of the blossom (was 2 extra copies per card)
     const cy = (i: number, ang: number, ox: number, oy: number, oz: number, cx: number, cz: number, k: number, tone: number) => {
       const co = Math.cos(ang), si = Math.sin(ang), x = b.p[i * 3] - cx, z = b.p[i * 3 + 2] - cz, nx = b.n[i * 3], nz = b.n[i * 3 + 2]
       b.p.push(cx + (x * co + z * si) * k + ox, b.p[i * 3 + 1] + oy, cz + (-x * si + z * co) * k + oz)
@@ -5475,8 +5474,6 @@ export default function GlebeHome() {
     beamMat.uniforms.uTime.value = t
     ptMat.uniforms.uTime.value = t
     FILL.dapT.value = t
-    // owner 12/25: the whole home room (~1.6M triangles, shadow caster too) is hundreds of metres away until the final stretch: skip it then
-    if (homeGroup.current) homeGroup.current.visible = film.time >= 31 || film.time < 0.5
   })
   // PARTICLE-SCALE: uScale (px per world unit at view depth 1) is derived per draw from the viewport actually bound
   // for this pass (canvas viewport in device pixels, or the render target's own viewport for offscreen / scaled
