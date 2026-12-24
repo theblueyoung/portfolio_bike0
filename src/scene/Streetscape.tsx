@@ -40,7 +40,7 @@ function details() {
           item(grass,dx+e*(.3+.05*Math.sin(i)),.5,z,k,k*(.8+.5*Math.abs(Math.sin(i*5+index))),k,'#d8e4b8',i*1.7+e)
         }
         // No tree at d=140 right side: it overlaps the Gangnam sign.
-        if(district && !(d===140 && side===1)) {
+        if(district && !(d===140 && side===1) && index%2===0) { // owner 12/25: every other street tree
           plantTree(trunks,shrubs,pos.x+r.x*side*dx,pos.z+r.z*side*dx,4.5,index%2 ? '#7b9b57' : '#819b65',index,.55)
         }
       }

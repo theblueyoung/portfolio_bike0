@@ -174,7 +174,7 @@ function build() {
       }
     }
     const pine = ch.kind === 'hill' || ch.kind === 'palace'
-    const treeEvery = pine ? 4 : bridge ? 0 : 8
+    const treeEvery = pine ? 8 : bridge ? 0 : 16 // owner 12/25: half the roadside trees
     if (treeEvery && d % treeEvery === 0 && t <= WALK_END && !cleared(p.z)) {
       for (const side of [-1, 1]) {
         const off = edge + (ch.kind === 'hill' ? rand() * 16 : rand() * .7)

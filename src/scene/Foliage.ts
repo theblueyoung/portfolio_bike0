@@ -160,7 +160,7 @@ export function plantTree(trunks:InstItem[], leaves:InstItem[], x:number, z:numb
   // main crown sits off-centre and is squashed unevenly
   const mc = new THREE.Vector3(0,.6,0).applyMatrix4(m), s = h*(.15+rand()*.07)
   leaves.push({ m:xf(mc.x+(rand()-.5)*h*.06,mc.y,mc.z+(rand()-.5)*h*.06,s*(.9+rand()*.3),s*(.75+rand()*.3),s*(.9+rand()*.3),rand()*6,(rand()-.5)*.3,(rand()-.5)*.3), c:tint(1) })
-  const n = TIER==='low' ? 2 : 3
+  const n = 2 // owner 12/25: one side clump less on every tree (was 3 on high tier)
   TREE.tips.slice(0,n).forEach((t,i) => {
     if(i===n-1 && rand()<.3) return // a bare side gives the crown a gap, so it is not a perfect ball
     const p = t.clone().applyMatrix4(m), k = h*(.06+rand()*.07)
