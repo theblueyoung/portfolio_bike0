@@ -75,3 +75,7 @@
 
 @media (max-width: 640px) { .gg-track { --h: min(70vh, 560px); --w: 78vw; --gap: 18px; } .gg-head { right: 72px; } }
 @media (prefers-reduced-motion: reduce) { .gg-card, .gg-cta, .gg-cover, .gg-meta { transition: none; } .gg-sky i { animation: none; } }
+
+.gg { animation: gg-in 2.2s .5s cubic-bezier(.3,.6,.2,1) both; }
+@keyframes gg-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gg { animation: none; } }

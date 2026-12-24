@@ -180,7 +180,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
  * overshoot), and a smoothstep ramp back up after its release. No other hold: the film runs unattended from the carousel to the room.
  */
 const manual = { v: 0, on: false }
-const R_HOME = 0.68
+const R_HOME = 0.75
 let autoV = 0
 const AUTO_V = 16 / LENGTH // ~16 m/s (owner 12/24: the ride after the bridge was too fast)
 function advanceFilm(dt: number, imp = 0) {
@@ -201,7 +201,7 @@ function advanceFilm(dt: number, imp = 0) {
   const glebe = 0.5 * sm((t - 41) / 2) * (1 - sm((t - 47) / 2)) // owner 12/18: the street after the left turn comes up sooner
   flight.ramp = Math.min(1, flight.ramp + dt / FLIGHT.accel)
   const settle = 1 + sm((t - 33.5) / 1) * (1 - sm((t - 41.5) / 1.5)) // owner 12/18 (later): the left turn into Glebe runs twice as fast // owner 12/18: the hero eases almost to a stop while the camera travels over them into first person
-  const land = 1 + 1.1 * sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/24: gentler descent (was 1 + …, a plunge) // owner 12/18: the descent onto Bondi takes half as long
+  const land = 1 + 2.2 * sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/24: gentler descent (was 1 + …, a plunge) // owner 12/18: the descent onto Bondi takes half as long
   const takeoff = 0.5 + 0.5 * sm((t - 7.4) / 2.5) // owner: the rise from the gate into the clouds runs at half speed
   const after = 1 - 0.45 * sm((t - 31.2) / 1.2) * (1 - sm((t - 45) / 3)) // owner 12/24: after Get in Touch the ride is much slower
   let r = (cruise + glebe + sea) * takeoff * settle * land * after * Math.max(0.04, sm(flight.ramp))
@@ -250,7 +250,7 @@ export function stepStory(dt: number, reduced: boolean) {
       } else if (story.auto && journey.current < STORY.tAuto - 0.002) story.auto = false
       if (!journey.fast && journey.current >= STORY.tApproach && journey.velocity > 0) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
-        const v0 = Math.max(journey.velocity * speedMul(journey.current), 16 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
+        const v0 = Math.max(journey.velocity * speedMul(journey.current), 24 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
         story.from = journey.current; story.v0 = v0
         story.dur = Math.min(60, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
         setPhase('pass')

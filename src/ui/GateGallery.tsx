@@ -7,12 +7,12 @@ import './GateGallery.css'
 // Own namespace so no other locale file has to change.
 i18n.addResourceBundle('en', 'gate', {
   title: 'Selected Works', hint: 'Scroll · drag · ← →', preview: 'Preview', previewNote: 'Case study in progress — layout preview only.',
-  open: 'View', back: 'Back to works', sydney: 'Continue to Sydney', end: 'Next stop: Sydney.', of: '/', gallery: 'Gallery', close: 'Close',
+  open: 'View', back: 'Back to works', sydney: 'Next stop: Sydney', end: 'Next stop: Sydney.', of: '/', gallery: 'Gallery', close: 'Close',
   flightHint: 'Scroll · swipe · drag · ← → to browse', flightGo: 'Press Sydney to fly on', left: 'Turn left', leftAlt: '← · swipe left · or scroll',
 }, true, true)
 i18n.addResourceBundle('ko', 'gate', {
   title: '선별 작업', hint: '스크롤 · 드래그 · ← →', preview: '미리보기', previewNote: '케이스 스터디 준비 중 — 레이아웃 미리보기입니다.',
-  open: '자세히', back: '작업 목록으로', sydney: '시드니로 계속 가기', end: '다음 정거장은 시드니입니다.', of: '/', gallery: '갤러리', close: '닫기',
+  open: '자세히', back: '작업 목록으로', sydney: '다음 정거장: 시드니', end: '다음 정거장은 시드니입니다.', of: '/', gallery: '갤러리', close: '닫기',
   flightHint: '스크롤 · 스와이프 · 드래그 · ← → 로 둘러보기', flightGo: '시드니 버튼을 누르면 계속 날아갑니다', left: '왼쪽으로', leftAlt: '← · 왼쪽 스와이프 · 또는 스크롤',
 }, true, true)
 
@@ -174,7 +174,6 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
           </button>
         ))}
         <div className="gg-end">
-          <p>{t('end')}</p>
           <button className="gg-cta" onClick={inFlight ? () => { onContinue!() } : onFinish}>{onClose ? t('close') : <>{t('sydney')} <span aria-hidden>→</span></>}</button>
         </div>
       </div>

@@ -51,7 +51,7 @@ export default function Chrome() {
           <div className="nm-row" onClick={(e) => e.stopPropagation()}>
             {NAV.map(([k, icon, run], i) => (
               <button key={k} ref={i === 0 ? first : undefined} className="nm-item" onClick={() => { closeGallery(); close(); run() }}>
-                {t(`ui:nav.${k}`)}
+                <small className="nm-n">0{i + 1}</small>{t(`ui:nav.${k}`)}
               </button>
             ))}
             <button className="nm-item nm-back" aria-label={t('ui:nav.back')} onClick={close}><span aria-hidden>←</span></button>

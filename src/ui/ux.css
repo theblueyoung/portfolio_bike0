@@ -71,3 +71,6 @@ body:has(.about) .iv, body:has(.about) .scroll-cursor, body:has(.about) .scroll-
 body:has(.gg) .iv, body:has(.ct) .iv, body:has(.gg) .scroll-cursor, body:has(.ct) .scroll-cursor, body:has(.gg) .scroll-cue { display: none; }
 
 button.burger:focus-visible { outline: none; } /* owner 12/24: no red ring after About / menu close */
+
+.nm-n { font-size: 11px; letter-spacing: .24em; opacity: .55; font-weight: 600; }
+.ct-sub { white-space: pre-line; }

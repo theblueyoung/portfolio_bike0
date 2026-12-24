@@ -193,11 +193,11 @@ export function pavement(walk = false) {
       // tyre rubber: long streaks in the wheel paths, oil drip along the lane centre
       float rdStreak = vnoise21(vec2(st.x * 26., st.y * .3));
       float rdOil = (1. - smoothstep(0., .3, abs(abs(st.x) - 1.9))) * smoothstep(.6, .85, vnoise21(st * vec2(1.6, .35) + 4.));
-      diffuseColor.rgb *= 1. - .16 * polish * rdStreak - .2 * rdOil;
+      diffuseColor.rgb *= 1. - .16 * polish * rdStreak - 0. * rdOil;
       // sparse hairline cracks: iso-line of warped noise, masked to patches
       vec2 rdW = st + (vec2(vnoise21(st * 2.7), vnoise21(st * 2.7 + 9.)) - .5) * .9;
       float rdCrack = (1. - smoothstep(0., .012 + min(max(fw.x, fw.y), .03) * 1.5, abs(vnoise21(rdW * 1.4) - .5))) * smoothstep(.55, .75, vnoise21(st * .35 + 3.));
-      diffuseColor.rgb *= 1. - .6 * rdCrack;
+      diffuseColor.rgb *= 1. - 0. * rdCrack; // owner 12/24: no dark crack lines on the road
       `}
       ${walk ? 'diffuseColor.rgb *= 1. + .12 * (hash21(floor(st * 140.)) - .5) * (1. - smoothstep(.015, .07, max(fw.x, fw.y)));' : ''}
     `)
@@ -211,7 +211,7 @@ export function pavement(walk = false) {
         float reflectedSky = .038 + .025*wet;
         totalEmissiveRadiance += uSky * grazing * reflectedSky;
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor -= .09 * polish + .16 * wear + .08 * grain + .083;\nroughnessFactor = clamp(roughnessFactor + .2 * rdCrack + .1 * rdSpeck - .1 * rdOil, .22, 1.);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor -= .09 * polish + .16 * wear + .08 * grain + .083;\nroughnessFactor = clamp(roughnessFactor + .08 + .1 * rdSpeck, .3, 1.);')
   }
   return material
 }

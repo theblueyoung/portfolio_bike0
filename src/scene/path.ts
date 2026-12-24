@@ -71,7 +71,8 @@ const keepDist = (z: number) => { let d = 1e9; for (const [a, b] of KEEP_N) d = 
 const PACE_N = 2000
 // owner 12/18: the stretch before the Gangnam sign takes half the scrolling, Gangnam to the river a third (the scenery is not moved)
 const Z_GN = zMap(-150), Z_RV = zMap(-320), ss = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
-const fastMul = (z: number) => 1 + ss(-4, -16, z) * (1 - ss(Z_RV + 6, Z_RV - 6, z)) + ss(Z_GN + 6, Z_GN - 6, z) * (1 - ss(Z_RV + 6, Z_RV - 6, z))
+const bridgeMul = (z: number) => 1 + 0.5 * ss(RIVER.zSouth + 6, RIVER.zSouth - 6, z) * (1 - ss(RIVER.zNorth + 6, RIVER.zNorth - 6, z)) // owner 12/24: the bridge is crossed in two thirds of the time
+const fastMul = (z: number) => bridgeMul(z) * (1 + ss(-4, -16, z) * (1 - ss(Z_RV + 6, Z_RV - 6, z)) + ss(Z_GN + 6, Z_GN - 6, z) * (1 - ss(Z_RV + 6, Z_RV - 6, z)))
 const paceTab = (() => {
   const mul = new Float32Array(PACE_N + 1), inv = new Float32Array(PACE_N + 1), v = new THREE.Vector3()
   for (let i = 0; i <= PACE_N; i++) {
