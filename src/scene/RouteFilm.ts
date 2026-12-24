@@ -131,7 +131,7 @@ const HOME_POS = new THREE.Vector3(-130.75, 4.62, -549.75) // just inside the do
  *  leaving calm blank wall behind the title while the full hearth stays in frame */
 const HOME_LOOK = new THREE.Vector3(-135.5, 4.55, -550.2) // back wall, a little right of the window centre so the hearth (right wall) is in frame
 /** HEARTH-FRAME: desktop eases 62° → 43° with wHome (windows + fireplace compressed behind "Thank you"); narrow mobile keeps 62° */
-const HOME_FOV = 30 // owner 12/24: closer final framing
+const HOME_FOV = 44 // owner 12/24: closer final framing
 const HOME_YAW = homeYaw(HOME_POS, HOME_LOOK)
 const HOME_PITCH = Math.atan2(HOME_LOOK.y - HOME_POS.y, Math.hypot(HOME_LOOK.x - HOME_POS.x, HOME_LOOK.z - HOME_POS.z))
 /** PORTRAIT-WINDOW: on portrait screens the final eye backs off so the window (screen left) and the fireplace both fit the narrow frame */
@@ -218,7 +218,7 @@ export function filmCamera(time: number, pos: THREE.Vector3, look: THREE.Vector3
       d_.set(-Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch))
     }
     look.copy(a_).addScaledVector(d_, 20)
-    cam.fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(62, HOME_FOV, sm(t, 45.2, 49.1)), 62, pw) // portrait keeps 62° so both window and fireplace fit the narrow width
+    cam.fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(62, HOME_FOV, sm(t, 38, 49.1)), 62, pw) // portrait keeps 62° so both window and fireplace fit the narrow width
   }
   if (w >= 1) { pos.copy(tp_); look.copy(tl_); cam.fov = 56 }
   else if (w > 0) { pos.lerp(tp_, w); look.lerp(tl_, w); pos.y += Math.sin(Math.PI * Math.sqrt(w)) * 1.5; /* stays high until it is past the head: the lens travels over the hero, who leaves through the bottom of the frame */ /* rises well clear of the prone hero, who drops out of the bottom of the frame before being hidden */ cam.fov = THREE.MathUtils.lerp(cam.fov, 56, w) } // glide from behind over the head into the eyes
