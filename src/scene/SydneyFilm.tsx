@@ -2244,6 +2244,9 @@ function buildTown() {
   bank(RIVER.hw + 34, -556, -Math.PI / 2) // behind the -540 north-shore row's backs
   bank(-(RIVER.hw + 9), -645, Math.PI / 2)
   bank(-(RIVER.hw + 34), -645, Math.PI / 2)
+  // owner 12/24: twice the houses behind the bridge: one more row behind each bank
+  bank(RIVER.hw + 59, -580, -Math.PI / 2)
+  bank(-(RIVER.hw + 59), -660, Math.PI / 2)
   // BANK-VARIETY: the small wall / roof palettes repeat identical colours along the long terrace runs on both river banks. Each bank
   // wall and roof instance gets a seeded tone (brightness) and warm / cool drift on its own RNG stream (rv and every stream above stay
   // put; placement, geometry and draw counts unchanged). Colours are linear, so the shader's material picks (brick vs render, terracotta
@@ -2319,7 +2322,7 @@ function buildTown() {
     plantTree(T.trunk, T.leaf, px, pz, 2.5 + r() * 3.5, '#5d6e3a', r() * 6, H(px, pz) - .1)
   }
   // north background: clumped eucalypt bush behind the foreshore rows and up the far ridge (appended last: earlier RNG draws unchanged; instances only, no extra draws)
-  for (let i = 0, n = LOW ? 110 : 240; i < n; i++) {
+  for (let i = 0, n = LOW ? 220 : 480; i < n; i++) { // owner 12/24: twice the trees
     const px = (r() * 2 - 1) * 900, pz = -558 - r() * 420, th = 7 + r() * 7, rot = r() * 6, tint = r()
     if (clearN(px, pz, pz > -910 ? 50 : 8)) continue // river, bank rows, GlebeHome + the turn
     if (Math.abs(px) >= 325 && pz > -620) continue // hillside scatter houses
@@ -2339,7 +2342,7 @@ function buildTown() {
   // north-shore knolls seen past the bridge (t25–28): clumped tall eucalypt stands breaking the knoll crests, so the skyline reads as
   // low treed hills. Own RNG stream (nothing above shifts); instances in the existing trunk / crown draws (no new draw calls).
   const rk = rng(1150), EUC = ['#44583a', '#4f6040', '#5c6a4c', '#3e5034']
-  for (let i = 0, n = LOW ? 90 : 200; i < n; i++) {
+  for (let i = 0, n = LOW ? 180 : 400; i < n; i++) { // owner 12/24: twice the trees
     const px = (rk() * 2 - 1) * 560, pz = -625 - rk() ** .8 * 260, th = 9 + rk() * 7, rot = rk() * 6, tint = EUC[Math.floor(rk() * EUC.length)]
     if (fbm(px * .011 + 5.1, pz * .011 + 2.2) + rk() * .2 < .5) continue // stands with gaps, not an even sprinkle
     if (clearN(px, pz, 50)) continue // river valley floor + bank rows, GlebeHome
@@ -3095,6 +3098,21 @@ function buildStructures() {
       steel.push({ m: at(f, lx, .1825, .2, .05, .385, .05), c: benchMetal }) // back leg
       steel.push({ m: at(f, lx, .395, .03, .05, .04, .52), c: benchMetal }) // seat bearer under the slats, running back under the upright
       steel.push({ m: at(f, lx, .63, .3, .05, .48, .04, .2), c: benchMetal }) // back upright (foot in the bearer) behind the back slats
+    }
+  }
+  // owner 12/24: park benches along both river quays behind the bridge, facing the water
+  for (let bz = -500; bz > -1500; bz -= 26) for (const sd of [-1, 1]) {
+    if (sd < 0 && bz > -660) continue // the left bank stays open for the turn / GlebeHome
+    const bx = sd * (RIVER.hw + 4.5), yaw = sd * Math.PI / 2
+    const f: Frame = { x: bx, z: bz, yaw, y: H(bx, bz) + .12 }
+    for (let k = 0; k < 3; k++) timber.push({ m: at(f, 0, .4325, [-.15, 0, .15][k], 1.8, .035, .12), c: SLAT[(k + Math.abs(bz)) % 3 | 0] })
+    for (let k = 0; k < 2; k++) timber.push({ m: at(f, 0, [.6, .76][k], .24 + ([.6, .76][k] - .5) * .2, 1.8, .1, .03, .2), c: SLAT[(k + 1) % 3] })
+    for (const sx of [-1, 1]) {
+      const lx = sx * .72
+      steel.push({ m: at(f, lx, .1825, -.17, .05, .385, .05), c: benchMetal })
+      steel.push({ m: at(f, lx, .1825, .2, .05, .385, .05), c: benchMetal })
+      steel.push({ m: at(f, lx, .395, .03, .05, .04, .52), c: benchMetal })
+      steel.push({ m: at(f, lx, .63, .3, .05, .48, .04, .2), c: benchMetal })
     }
   }
   // BEACH-ACCESS: broad timber stair (t13) from the promenade through the wall opening down to the sand, on the x = 0 axis of the
