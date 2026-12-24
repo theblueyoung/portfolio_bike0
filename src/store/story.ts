@@ -41,7 +41,7 @@ export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gal
  *          turn (t36–40); with the `fast` taper the rate is back to exactly 1× at t37 → original home timing
  *  left: legacy (-1 = no hold): the manual left hold is gone, the turn is part of the route
  */
-export const FLIGHT = { works: 1.5, /* owner 12/24: the works appear straight after the gate, over plain cloud */ contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
+export const FLIGHT = { works: 0.6, /* owner 12/24: the works appear straight after the gate, over plain cloud */ contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
 /** hot film pacing state: rate = current film speed multiplier; hold = film time being waited at (-1 none); done flags = holds already passed
  *  (leftDone is legacy and always true) */
 export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, contactDone: false, leftDone: true, heldAt: 0 }
@@ -271,7 +271,7 @@ export function stepStory(dt: number, reduced: boolean) {
       const D = story.dur || STORY.pass, u = Math.min(1, story.pt / D), u2 = u * u, u3 = u2 * u
       drive((2 * u3 - 3 * u2 + 1) * story.from + (u3 - 2 * u2 + u) * D * story.v0 + (-2 * u3 + 3 * u2) * STORY.tPass + (u3 - u2) * D * (0.5 * FILM_START_SPEED / LENGTH))
       const mid = (STORY.tStop + STORY.tPass) / 2, dm = Math.abs(journey.current - mid) * LENGTH // metres from the gate centre
-      wash = Math.max(sm((story.pt - (D - STORY.swapVeil)) / STORY.swapVeil), 0.92 * (1 - sm((dm - 3) / 6))) // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
+      wash = sm((story.pt - (D - STORY.swapVeil)) / STORY.swapVeil) // owner 12/24: only the final white veil, no earlier flash at the gate // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
       if (u >= 1) { hold(STORY.tPass); enterFilm(0, false) }
       break
     }
