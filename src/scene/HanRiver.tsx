@@ -254,7 +254,7 @@ function Banks() {
     <>
       <mesh geometry={geos.south} material={bankNear} receiveShadow />
       <mesh geometry={geos.north} material={bankLawn} receiveShadow />
-      <primitive object={shoal[0]} /><primitive object={shoal[1]} />
+      {/* owner 12/24: the teal shallows bands that followed the ground are gone */}
       {geos.parkS.map((g, i) => <mesh key={'s' + i} geometry={g} material={lawn} receiveShadow />)}
       {geos.parkN.map((g, i) => <mesh key={'n' + i} geometry={g} material={lawn} receiveShadow />)}
       <Inst list={stuff.walk} geometry={box} material={mat('#ffffff', { rough: 1 })} cast={false} />

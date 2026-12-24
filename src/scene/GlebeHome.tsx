@@ -3251,7 +3251,7 @@ function build() {
       C.box(glow, 0, Y0 + 0.02, 0.0042, 0.25, 0.026, 0.001, '#b9a9cf') // dock
       ;['#3f8cff', '#35c759', '#ff9f0a', '#ff453a', '#ffffff', '#bf5af2', '#64d2ff'].forEach((c, i) => C.box(glow, -0.102 + i * 0.034, Y0 + 0.02, 0.005, 0.02, 0.019, 0.001, c))
     }
-    Cy(plain, 0.72, DT + 0.07, DZ0 + 0.3, 0.07, 0.14, '#d8cfc0'); for (let i = 0; i < 30; i++) bags.bloom.add(T.plane, xf(0.72 + Math.cos(i * 2.4) * 0.03, DT + 0.15 + (i % 5) * 0.025, DZ0 + 0.3 + Math.sin(i * 2.4) * 0.03, 0.2, 0.1, 1, i * 2.4, -0.9 + (i % 3) * 0.2, 0.3 - (i % 5) * 0.15), i % 2 ? '#6f9a55' : '#557f45', 1, rect(256, 0, 256, 128, 512, 256)) // owner 12/24: smaller leaves, pot moved to where the books were
+    Cy(plain, -0.74, DT + 0.07, DZ0 + 0.25, 0.07, 0.14, '#d8cfc0'); for (let i = 0; i < 20; i++) bags.bloom.add(T.plane, xf(-0.74 + Math.cos(i * 2.4) * 0.03, DT + 0.15 + (i % 5) * 0.025, DZ0 + 0.25 + Math.sin(i * 2.4) * 0.03, 0.2, 0.1, 1, i * 2.4, -0.9 + (i % 3) * 0.2, 0.3 - (i % 5) * 0.15), i % 2 ? '#6f9a55' : '#557f45', 1, rect(256, 0, 256, 128, 512, 256)) // owner 12/24: a third fewer leaves, back on the left
     { // walnut side chair: round splayed legs, rear posts carrying a curved, raked back rail, side stretchers, an upholstered seat pad
       const CM = xf(0.15, FL, BZ + 1.5, 1, 1, 1, 0.3), C = L(CM), WAL = '#6e4c34', WALD = '#5b3d2a', FAB = '#d8d0c0'
       for (const sx of [-1, 1]) {
@@ -5019,7 +5019,7 @@ function addCanopyStable(m: THREE.MeshStandardMaterial) {
     s.uniforms.uSwayT = skyUniforms.uTime
     s.vertexShader = 'uniform float uSwayT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { float sp_ = position.x * 0.9 + position.z * 0.7 + position.y * 0.5;
-        float sk_ = 1.0 - step(abs(position.x - 0.72), 0.45) * step(abs(position.z + 565.15), 0.45) * step(abs(position.y - 4.0), 0.55); // owner: the potted plant on the desk does not sway
+        float sk_ = 1.0 - step(abs(position.x + 0.74), 0.45) * step(abs(position.z + 565.15), 0.45) * step(abs(position.y - 4.0), 0.55); // owner: the potted plant on the desk does not sway
         transformed.x += sk_ * (0.045 * sin(uSwayT * 1.3 + sp_) + 0.02 * sin(uSwayT * 2.9 + sp_ * 2.3));
         transformed.y += sk_ * 0.02 * sin(uSwayT * 1.7 + sp_ * 1.4);
         transformed.z += sk_ * 0.035 * sin(uSwayT * 1.1 + sp_ * 0.8); }`)
