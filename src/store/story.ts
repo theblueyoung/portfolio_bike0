@@ -182,7 +182,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
 const manual = { v: 0, on: false }
 const R_HOME = 0.83
 let autoV = 0
-const AUTO_V = 14 / LENGTH // ~14 m/s (owner 12/24: the ride after the bridge was too fast)
+const AUTO_V = 8 / LENGTH // ~8 m/s (owner 12/24: the ride after the bridge was too fast)
 function advanceFilm(dt: number, imp = 0) {
   const t = film.time
   if (t < MANUAL_T - 1) manual.on = false
@@ -252,7 +252,7 @@ export function stepStory(dt: number, reduced: boolean) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
         const v0 = journey.velocity * speedMul(journey.current), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
         story.from = journey.current; story.v0 = v0
-        story.dur = Math.min(10, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
+        story.dur = Math.min(30, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
         setPhase('pass')
       }
       break
@@ -289,3 +289,5 @@ export function stepStory(dt: number, reduced: boolean) {
   }
   story.wash = Math.max(wash, story.kick) // film veil is added by Rig (it owns the film camera)
 }
+
+if (typeof window !== 'undefined' && location.search.includes('debug')) Object.assign(window, { __story: story, __STORY: STORY })

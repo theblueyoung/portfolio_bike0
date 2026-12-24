@@ -8,7 +8,7 @@ import { envAt, FOG_EXP2_K } from './env'
 import { snapShadowCentre } from './shadowSnap'
 import { inspection, rideInput } from '../hooks/useInput'
 import { stepStance, restBlend } from './rider/motion'
-import { speedMul, pointAt, tangentAt, rightOf, UP, SPEED_SCALE, T_END, tAtZ, zMap, RIVER, LENGTH } from './path'
+import { speedMul, pointAt, tangentAt, rightOf, UP, SPEED_SCALE, T_END, tAtZ, zMap, RIVER, LENGTH, GATE_Z } from './path'
 import { story, STORY, stepStory, camMode, walkElapsed, storyFree, WALK_LOCK_S, gateLight } from '../store/story'
 import { film, sign, SIGN_LOCAL, SIGN_K, FILM_ORIGIN, filmCamera, filmVeil, heroAt, FILM_CUT, FILM_SEEK } from './RouteFilm'
 import { skyUniforms } from './Sky'
@@ -164,7 +164,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
         sun.current.position.copy(c).addScaledVector(SUN_DIR, 90)
         sun.current.target.position.copy(c); sun.current.target.updateMatrixWorld()
       }
-      if (import.meta.env.DEV || location.search.includes('debug')) Object.assign(window as unknown as object, { __sign: sign, __cam: camera, __scene: scene, __gl: gl, __tAtZ: tAtZ, __journey: journey, __film: film })
+      if (import.meta.env.DEV || location.search.includes('debug')) Object.assign(window as unknown as object, { __sign: sign, __story: story, __cam: camera, __scene: scene, __gl: gl, __tAtZ: tAtZ, __journey: journey, __film: film })
       const ci = film.time >= FILM_SEEK.mywork ? chIdx('mywork') : film.time >= FILM_SEEK.beyond ? chIdx('beyond') : chapterIndexAt(STORY.tPass)
       if (ci !== s.ch) { s.ch = ci; useUi.getState().setChapter(ci) }
       return
@@ -322,7 +322,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     gl.toneMappingExposure = 1.15 + 0.25 * Math.max(0, m) // intro face shot: a touch brighter so face/glasses/bag read
     const fog = scene.fog as THREE.FogExp2
     fog.color.copy(env.fog); fog.density = (FOG_EXP2_K * env.fogK) / env.fogFar
-    const cloudOnly = story.phase === 'pass' && journey.current >= (STORY.tStop + STORY.tPass) / 2
+    const cloudOnly = story.phase === 'pass' && camera.position.z < GATE_Z - 2
     if (cloudOnly) { skyUniforms.uTop.value.copy(HARBOR.skyTop); skyUniforms.uHorizon.value.copy(HARBOR.sky); skyUniforms.uPuff.value = 1 }
     else { skyUniforms.uTop.value.copy(env.skyTop).lerp(DUSK.top, 0.65); skyUniforms.uHorizon.value.copy(env.sky).lerp(DUSK.hor, 0.7); skyUniforms.uPuff.value = 0 } // owner 12/24: Seoul sky = sunset
     facadeUniforms.uSky.value.copy(env.sky); facadeUniforms.uNight.value = 0.28 + 0.25 * THREE.MathUtils.smoothstep(env.fogFar, 300, 600)

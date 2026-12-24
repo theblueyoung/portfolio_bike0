@@ -11,6 +11,7 @@ import Rig from './Rig'
 import SydneyLite from './SydneyLite'
 import SydneyFilm from './SydneyFilm'
 import GateMist from './GateMist'
+import { GATE_Z } from './path'
 import { GRADED } from './Post'
 // opt-in (?post=1) and heavy (postprocessing passes): loaded only when asked for
 const COMPOSER = new URLSearchParams(location.search).get('post') === '1'
@@ -24,12 +25,12 @@ import { film, FILM_ORIGIN, FILM_CUT } from './RouteFilm'
 const USE_LITE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lite') === '1'
 
 /** owner 12/24: once the rider is through the gate nothing of Seoul stays (no road, no lights) - only the clouds */
-const passedGate = () => story.phase === 'pass' && journey.current >= (STORY.tStop + STORY.tPass) / 2
+const passedGate = (camZ: number) => story.phase === 'pass' && camZ < GATE_Z - 10.5 // owner 12/24: once the lens is past the cloud wall the street behind the gate must not show
 
 /** Shows its children only while the film is (or is not) running. Always mounted, so nothing reloads on the swap. */
-function FilmLayer({ during, children, position, from = 0, hide }: { during: boolean; children: ReactNode; position?: THREE.Vector3; from?: number; hide?: () => boolean }) {
+function FilmLayer({ during, children, position, from = 0, hide }: { during: boolean; children: ReactNode; position?: THREE.Vector3; from?: number; hide?: (camZ: number) => boolean }) {
   const g = useRef<THREE.Group>(null!)
-  useFrame(() => { g.current.visible = during === film.active && (!during || film.time >= from) && !(hide && hide()) }) // runs after Rig (-1), same frame as the switch
+  useFrame(({ camera }) => { g.current.visible = during === film.active && (!during || film.time >= from) && !(hide && hide(camera.position.z)) }) // runs after Rig (-1), same frame as the switch
   return <group ref={g} position={position} visible={during === film.active}>{children}</group>
 }
 

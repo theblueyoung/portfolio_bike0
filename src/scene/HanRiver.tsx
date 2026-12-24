@@ -203,7 +203,7 @@ function Banks() {
         trees.push({ m: xf(x, 2.5 * s, z + side * (r() * 3), s * 1.15, s * 1.2, s * 1.15, r() * 3), c: greens[Math.floor(r() * greens.length)] })
       }
       // riverside park: tree clumps of varied size inland from the promenade (fills the flat band between bank and city)
-      for (let k = 0; k < 110; k++) {
+      for (let k = 0; k < 220; k++) {
         const cx = -560 + r() * 1120; if (Math.abs(cx - BX) < 30) continue
         const n = 2 + Math.floor(r() * 4)
         for (let q = 0; q < n; q++) {
@@ -213,7 +213,7 @@ function Banks() {
         }
       }
       // riverside woods: a deep, dense belt inland of the promenade so the banks read as a planted park, not a bare lawn
-      for (let k = 0; k < 420; k++) {
+      for (let k = 0; k < 840; k++) {
         const x = -620 + g() * 1240, zz = z + side * (5 + g() * g() * 85), sc = 1 + g() * 1.9
         if (onRoad(x, zz, 4)) continue
         trunks.push({ m: xf(x, 0.7 * sc, zz, sc, sc, sc), c: col('#6e5640') })
@@ -227,6 +227,7 @@ function Banks() {
         for (let x = -420; x < 420; x += 2.2 + q() * 3.5) {
           const u = 0.12 + q() * 0.55, s = 0.35 + q() * 0.55
           if (Math.abs(x - BX) < 16) continue // never under / on the bridge deck
+          if (side) continue // owner 12/24: no small bank shrubs
           trees.push({ m: xf(x, bankY(u) + 0.9 * s, zb - side * 24 * u, s * 1.5, s * 0.8, s * 1.5, q() * 3), c: olive[Math.floor(q() * olive.length)] })
         }
         // (riprap stones removed, owner 12/18: they read as debris)
@@ -257,8 +258,8 @@ function Banks() {
       {geos.parkS.map((g, i) => <mesh key={'s' + i} geometry={g} material={lawn} receiveShadow />)}
       {geos.parkN.map((g, i) => <mesh key={'n' + i} geometry={g} material={lawn} receiveShadow />)}
       <Inst list={stuff.walk} geometry={box} material={mat('#ffffff', { rough: 1 })} cast={false} />
-      <Inst list={stuff.trunks} geometry={trunk} material={mat('#ffffff')} />
-      <Inst list={stuff.trees} geometry={crown} material={foliage} />
+      <Inst list={stuff.trunks} geometry={trunk} material={mat('#ffffff')} cast={false} />
+      <Inst list={stuff.trees} geometry={crown} material={foliage} cast={false} />
       <Inst list={stuff.poles} geometry={pole} material={mat('#ffffff')} cast={false} />
     </>
   )
