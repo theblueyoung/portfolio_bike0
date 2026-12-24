@@ -127,7 +127,7 @@ const homeYaw = (from: THREE.Vector3, to: THREE.Vector3) => Math.atan2(to.z - fr
 const HOME_T0 = 47.4, HOME_T1 = 49.0
 /** TURN-TIMING: yaw eases on its own, longer window — starts once the eye has cleared the balcony entrance (x=-130 at t=51), before the
  *  translation, so t52 already shows the turn under way; same end (HOME_T1) → identical t54 framing, lower peak angular speed */
-const HOME_YAW_T0 = 47.0
+const HOME_YAW_T0 = 46.4
 const HOME_POS = new THREE.Vector3(-130.75, 4.62, -549.75) // just inside the doors, left of centre: looks down the room at the picture window
 /** END-COMPOSITION: look y only sets HOME_PITCH (yaw uses x/z) — slightly raised so the white mantel top drops below the centered "Thank you",
  *  leaving calm blank wall behind the title while the full hearth stays in frame */
@@ -161,7 +161,7 @@ const homePos_ = new THREE.Vector3()
  *  entry is identical. Audit at pw=1 (yaw ≈139°, 2.9 s): the warp peaked at dW/du ≈2.20 (≈105°/s at t≈51.45) with onset acceleration
  *  6·2.5² = 37.5 (≈6× desktop); this curve peaks at ≈1.83 (≈88°/s), onset ≈9.4, deceleration ≤ ≈6.3 and a zero-acceleration landing.
  *  It stays at or below the old yaw everywhere before t52.8 (never turns earlier near the balcony aperture) and reaches 1 at HOME_T1. */
-const YAW_U1 = (48.3 - HOME_YAW_T0) / (HOME_T1 - HOME_YAW_T0)
+const YAW_U1 = (48.4 - HOME_YAW_T0) / (HOME_T1 - HOME_YAW_T0)
 const YAW_W1 = sm(YAW_U1 + 1.5 * YAW_U1 * (1 - YAW_U1) * (1 - YAW_U1), 0, 1)
 const YAW_M1 = (3 * (1 - YAW_W1)) / (1 - YAW_U1) // monotonicity limit for the closing segment: velocity decays as (1-s)² to rest
 const YAW_A = 6 * YAW_W1 - 2 * YAW_M1 * YAW_U1, YAW_B = 3 * YAW_M1 * YAW_U1 - 6 * YAW_W1
@@ -220,7 +220,7 @@ export function filmCamera(time: number, pos: THREE.Vector3, look: THREE.Vector3
       d_.set(-Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch))
     }
     look.copy(a_).addScaledVector(d_, 20)
-    cam.fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(62, HOME_FOV, wHome), 62, pw) // portrait keeps 62° so both window and fireplace fit the narrow width
+    cam.fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(62, HOME_FOV, sm(t, 45.2, 49.1)), 62, pw) // portrait keeps 62° so both window and fireplace fit the narrow width
   }
   if (w >= 1) { pos.copy(tp_); look.copy(tl_); cam.fov = 56 }
   else if (w > 0) { pos.lerp(tp_, w); look.lerp(tl_, w); pos.y += Math.sin(Math.PI * Math.sqrt(w)) * 1.5; /* stays high until it is past the head: the lens travels over the hero, who leaves through the bottom of the frame */ /* rises well clear of the prone hero, who drops out of the bottom of the frame before being hidden */ cam.fov = THREE.MathUtils.lerp(cam.fov, 56, w) } // glide from behind over the head into the eyes
