@@ -38,31 +38,39 @@
   },
   "skills": {
     "title": "스킬",
-    "groups": [
+    "pills": [
+      "리서치 · 기획",
+      "인터랙션",
+      "프로토타이핑",
+      "비주얼 / UI",
+      "포용적 디자인",
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "React Native"
+    ],
+    "servicesTitle": "하는 일",
+    "servicesNote": "제품이 먼저인 쇼핑몰과 사이트",
+    "services": [
       {
-        "name": "디자인",
-        "items": [
-          "UX 리서치",
-          "UI 디자인",
-          "프로토타이핑",
-          "디자인 시스템"
-        ]
+        "n": "앱 디자인",
+        "img": "/works/dday/cover.webp"
       },
       {
-        "name": "인터랙션",
-        "items": [
-          "모션",
-          "마이크로 인터랙션",
-          "3D / WebGL 컨셉"
-        ]
+        "n": "웹 디자인",
+        "img": "/works/noize/cover.webp"
       },
       {
-        "name": "툴",
-        "items": [
-          "Figma",
-          "Blender",
-          "React"
-        ]
+        "n": "랜딩 페이지",
+        "img": "/works/monanpetit/cover.webp"
+      },
+      {
+        "n": "상세 페이지",
+        "img": "/works/stillform/cover.webp"
+      },
+      {
+        "n": "비주얼 디자인",
+        "img": "/works/streetarchives/cover.webp"
       }
     ]
   },
@@ -83,5 +91,22 @@
   },
   "journey": {
     "title": "나의 여정"
+  },
+  "playground": {
+    "title": "플레이그라운드",
+    "sub": "화면 너머 · 3D 실험",
+    "visit": "사이트 보기",
+    "items": [
+      {
+        "t": "레고 룸",
+        "img": "/works/lego/cover.webp",
+        "url": "https://portfolio-lego.vercel.app"
+      },
+      {
+        "t": "자전거 여정",
+        "img": "/playground/bike.webp",
+        "url": ""
+      }
+    ]
   }
 }

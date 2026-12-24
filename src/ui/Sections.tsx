@@ -2,19 +2,23 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHash, clearHash, go } from '../hooks/useHash'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import { useState } from 'react'
 import AboutScene from './AboutScene'
+import CursorFlakes from './CursorFlakes'
 
-export const SECTION_IDS = ['about', 'philosophy', 'skills', 'contact'] as const
+export const SECTION_IDS = ['about', 'philosophy', 'skills', 'playground', 'contact'] as const
 type Id = (typeof SECTION_IDS)[number]
 export const isOverlayHash = (h: string) => h.startsWith('#works') || SECTION_IDS.some((s) => h === '#' + s)
 
 interface Pt { t: string; d: string }
-interface Group { name: string; items: string[] }
+interface Svc { n: string; img: string }
+interface Play { t: string; img: string; url: string }
 interface Link { label: string; url: string }
 
 /** About / Philosophy / Skills / Contact. Content lives in src/locales/{en,ko}/content.json (placeholder). */
 export default function Sections() {
   const hash = useHash()
+  const [hov, setHov] = useState<string | null>(null)
   const { t } = useTranslation(['content', 'ui'])
   const id = hash.slice(1) as Id
   const open = SECTION_IDS.includes(id) && id !== 'about'
@@ -29,12 +33,22 @@ export default function Sections() {
         <h2>{t(`content:${id}.title`)}</h2>
         <button className="ghost" onClick={clearHash}>{t('ui:close')} <span aria-hidden>✕</span></button>
       </div>
+      <CursorFlakes />
       <article className="detail">
         {id === 'philosophy' && <>
           <p className="lead">{t('content:philosophy.lead')}</p>
           <div className="points">{arr<Pt>('points').map((p, i) => <div key={p.t}><span className="eyebrow">0{i + 1}</span><strong>{p.t}</strong><p>{p.d}</p></div>)}</div>
         </>}
-        {id === 'skills' && <div className="points">{arr<Group>('groups').map((g) => <div key={g.name}><strong>{g.name}</strong><ul>{g.items.map((it) => <li key={it}>{it}</li>)}</ul></div>)}</div>}
+        {id === 'skills' && <>
+          <div className="sk-pills">{arr<string>('pills').map((p) => <span key={p} className="sk-pill">{p}</span>)}</div>
+          <div className="sv"><span className="eyebrow">{t('content:skills.servicesTitle')}</span><p className="sv-note">{t('content:skills.servicesNote')}</p>
+            <ul className="sv-list">{arr<Svc>('services').map((v) => <li key={v.n} onPointerEnter={() => setHov(v.img)} onPointerLeave={() => setHov(null)} onFocus={() => setHov(v.img)} onBlur={() => setHov(null)} tabIndex={0}>{v.n}</li>)}</ul>
+            <div className={'sv-pop' + (hov ? ' on' : '')} aria-hidden>{hov && <img src={hov} alt="" />}</div></div>
+        </>}
+        {id === 'playground' && <>
+          <p className="lead">{t('content:playground.sub')}</p>
+          <div className="pg-grid">{arr<Play>('items').map((p) => <figure key={p.t} className="pg-card"><img src={p.img} alt="" loading="lazy" /><figcaption><strong>{p.t}</strong>{p.url ? <a className="ghost" href={p.url} target="_blank" rel="noreferrer">{t('content:playground.visit')} ↗</a> : null}</figcaption></figure>)}</div>
+        </>}
         {id === 'contact' && <>
           <p className="lead">{t('content:contact.body')}</p>
           <p><span className="eyebrow">{t('ui:email')}</span><br /><strong>{t('content:contact.email')}</strong></p>
