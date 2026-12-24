@@ -28,7 +28,9 @@ export default function Chrome() {
     if (!open) return
     first.current?.focus()
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); burger.current?.focus() } }
-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+    const w = (e: WheelEvent) => { if (e.deltaY > 0) setOpen(false) } // owner 12/24: scrolling down to start the ride closes the menu
+    window.addEventListener('keydown', k); window.addEventListener('wheel', w, { passive: true })
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('wheel', w) }
   }, [open, setOpen])
 
   const close = () => setOpen(false)
@@ -49,7 +51,7 @@ export default function Chrome() {
           <div className="nm-row" onClick={(e) => e.stopPropagation()}>
             {NAV.map(([k, icon, run], i) => (
               <button key={k} ref={i === 0 ? first : undefined} className="nm-item" onClick={() => { closeGallery(); close(); run() }}>
-                <span><svg viewBox="0 0 24 24" aria-hidden><path d={icon} /></svg></span>{t(`ui:nav.${k}`)}
+                {t(`ui:nav.${k}`)}
               </button>
             ))}
             <button className="nm-item nm-back" aria-label={t('ui:nav.back')} onClick={close}><span aria-hidden>←</span></button>
