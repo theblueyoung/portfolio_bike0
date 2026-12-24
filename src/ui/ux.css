@@ -75,5 +75,6 @@ button.burger:focus-visible { outline: none; } /* owner 12/24: no red ring after
 .nm-n { font-size: 11px; letter-spacing: .24em; opacity: .55; font-weight: 600; }
 .ct-sub { white-space: pre-line; }
 
-.music-btn { position: fixed; top: max(30px, calc(env(safe-area-inset-top) + 18px)); right: calc(clamp(10px, 2vw, 28px) + 74px); z-index: 40; padding: 8px 12px; border-radius: 10px; border: 0; cursor: pointer; font-family: inherit; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: rgba(20,22,30,.42); backdrop-filter: blur(8px); text-shadow: 0 1px 6px rgba(0,0,0,.5); transition: background .2s, transform .15s; }
-.music-btn:hover { background: rgba(20,22,30,.6); } .music-btn:active { transform: scale(.97); }
+.music-btn { position: fixed; top: max(30px, calc(env(safe-area-inset-top) + 18px)); right: calc(clamp(10px, 2vw, 28px) + 74px); z-index: 40; padding: 8px 12px; border-radius: 10px; border: 0; cursor: pointer; font-family: inherit; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.2); backdrop-filter: blur(8px); text-shadow: 0 1px 2px rgba(10,14,30,.7); outline: none; transition: background .2s, transform .15s; }
+.music-btn:hover { background: rgba(255,255,255,.32); } .music-btn:active { transform: scale(.97); }
+.music-btn:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.7); }

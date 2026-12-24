@@ -2358,7 +2358,7 @@ function buildTown() {
   // botanic garden: groves of big figs and mixed trees round open lawns, a palm avenue along the flight line, and mixed shrub /
   // flower borders following the walks (own RNG streams, instances only)
   const rg = rng(2203), GG = ['#4f7236', '#648542', '#6f9148', '#587a44', '#8a9846', '#a39748']
-  for (let i = 0, n = LOW ? 260 : 620; i < n; i++) {
+  for (let i = 0, n = LOW ? 173 : 413; i < n; i++) { // owner 12/24: a third fewer garden trees
     const px = GARDEN.x0 + 4 + rg() * (GARDEN.x1 - GARDEN.x0 - 8), pz = GARDEN.z0 - 3 - rg() * (GARDEN.z0 - GARDEN.z1 - 6)
     const far = Math.abs(px) > 48, h = (far ? 9 : 6) + rg() * (far ? 9 : 6), rot = rg() * 6, tint = GG[Math.floor(rg() * GG.length)], palm = rg() < .14
     if (fbm(px * .03 + 1.7, pz * .03 + 4.2) + rg() * .2 + (far ? .07 : 0) < .46) continue
