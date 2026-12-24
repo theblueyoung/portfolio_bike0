@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { xf, seg } from './Inst'
 import { TIER } from '../config/quality'
+import { film } from './RouteFilm'
 
 /*
   Ending set: a fictional inner-Sydney lane (no addresses, numbers, place names or sign lettering anywhere).
@@ -5475,6 +5476,8 @@ export default function GlebeHome() {
     beamMat.uniforms.uTime.value = t
     ptMat.uniforms.uTime.value = t
     FILL.dapT.value = t
+    // owner 12/24: the ~1M-triangle jacaranda crown is 600+ m away until the river pass: skip drawing it then (cost 10-17 ms/frame over Bondi and the harbour)
+    const bl = homeGroup.current?.children.find((c) => c.name === 'home.merged.bloom'); if (bl) bl.visible = film.time >= 29
   })
   // PARTICLE-SCALE: uScale (px per world unit at view depth 1) is derived per draw from the viewport actually bound
   // for this pass (canvas viewport in device pixels, or the render target's own viewport for offscreen / scaled
@@ -5493,9 +5496,10 @@ export default function GlebeHome() {
     return () => { pts.onBeforeRender = prev }
   }, [ptMat])
 
+  const homeGroup = useRef<THREE.Group>(null)
   const shadowed = new Set(['brick', 'plain', 'wood', 'metal', 'lace', 'iron'])
   return (
-    <group>
+    <group ref={homeGroup}>
       {(Object.keys(geos) as (keyof typeof geos)[]).map((k) => (
         <mesh key={k} name={`home.merged.${k}`} geometry={geos[k]} material={mats[k]} castShadow={shadowed.has(k)} receiveShadow={k !== 'glow' && k !== 'decal'} renderOrder={k === 'decal' ? 1 : 0} />
       ))}
