@@ -54,7 +54,7 @@ body:has(.about) .iv, body:has(.about) .scroll-cursor, body:has(.about) .scroll-
 .ct-sub { margin: 0; max-width: 34em; font-size: 15px; text-shadow: 0 1px 10px rgba(8,18,40,.8); }
 .ct-row { display: flex; gap: clamp(18px, 6vw, 80px); margin-top: 56px; }
 .ct-item { position: relative; display: grid; justify-items: center; }
-.ct-glyph { all: unset; cursor: pointer; width: clamp(78px, 11vw, 132px); aspect-ratio: 1; border-radius: 34px; display: grid; place-items: center; font-size: clamp(36px, 5vw, 62px); font-weight: 800; color: #24344f; background: linear-gradient(155deg, #fff, #d3e1f6); box-shadow: 0 12px 0 #8fa6c9, 0 30px 44px -18px rgba(0,0,0,.6); animation: ct-float 4s ease-in-out infinite; transition: scale .25s, rotate .25s; }
+.ct-glyph { all: unset; cursor: pointer; width: clamp(40px, 5.5vw, 66px); aspect-ratio: 1; border-radius: 18px; display: grid; place-items: center; font-size: clamp(18px, 2.5vw, 31px); font-weight: 800; color: #24344f; background: linear-gradient(155deg, #fff, #d3e1f6); box-shadow: 0 12px 0 #8fa6c9, 0 30px 44px -18px rgba(0,0,0,.6); animation: ct-float 4s ease-in-out infinite; transition: scale .25s, rotate .25s; }
 .ct-item:nth-child(2) .ct-glyph { animation-delay: -1.3s; } .ct-item:nth-child(3) .ct-glyph { animation-delay: -2.6s; }
 .ct-item.on .ct-glyph { scale: 1.12; rotate: -6deg; }
 .ct-glyph:focus-visible { outline: 3px solid #ffd9a8; outline-offset: 5px; }

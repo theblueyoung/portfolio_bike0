@@ -49,7 +49,7 @@ export default function ContactView() {
       <div className="ct-row">
         {ITEMS.map((it) => (
           <div key={it.key} className={'ct-item' + (hot === it.key || open === it.key ? ' on' : '')}>
-            <span className="ct-pill" aria-hidden><img src={face(it.face)} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} />{t(`ui:contactView.${it.key}`)}</span>
+            <span className="ct-pill" aria-hidden>{t(`ui:contactView.${it.key}`)}</span>
             <button className="ct-glyph" aria-label={t(`ui:contactView.${it.key}`)} aria-expanded={open === it.key}
               onPointerEnter={() => setHot(it.key)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(it.key)} onBlur={() => setHot(null)}
               onClick={() => setOpen(open === it.key ? null : it.key)}>{it.glyph}</button>

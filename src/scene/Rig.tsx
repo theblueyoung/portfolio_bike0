@@ -334,7 +334,7 @@ export default function Rig({ sun }: { sun: React.RefObject<THREE.DirectionalLig
     }
     // owner: About is a scene of its own - round to the rider's front quarter, following the mouse a little
     {
-      about.w += ((location.hash === '#about' && !film.active ? 1 : 0) - about.w) * (reduced ? 1 : damp(location.hash === '#about' ? 5 : 4.5, dt))
+      about.w += ((location.hash === '#about' && !film.active ? 1 : 0) - about.w) * (reduced ? 1 : damp(location.hash === '#about' ? 5 : 1.8, dt))
       story.about = THREE.MathUtils.smoothstep(about.w, 0, 1)
       about.t = location.hash === '#about' && !film.active ? about.t + dt : 0
       if (about.w > 1e-3) {

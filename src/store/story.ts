@@ -41,7 +41,7 @@ export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gal
  *          turn (t36–40); with the `fast` taper the rate is back to exactly 1× at t37 → original home timing
  *  left: legacy (-1 = no hold): the manual left hold is gone, the turn is part of the route
  */
-export const FLIGHT = { works: 0.6, /* owner 12/24: the works appear straight after the gate, over plain cloud */ contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 0.75, accel: 1.4, armMs: 650 }
+export const FLIGHT = { works: 0.6, /* owner 12/24: the works appear straight after the gate, over plain cloud */ contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 1.6, accel: 1.4, armMs: 650 }
 /** hot film pacing state: rate = current film speed multiplier; hold = film time being waited at (-1 none); done flags = holds already passed
  *  (leftDone is legacy and always true) */
 export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, contactDone: false, leftDone: true, heldAt: 0 }
@@ -180,7 +180,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
  * overshoot), and a smoothstep ramp back up after its release. No other hold: the film runs unattended from the carousel to the room.
  */
 const manual = { v: 0, on: false }
-const R_HOME = 0.55
+const R_HOME = 0.68
 let autoV = 0
 const AUTO_V = 16 / LENGTH // ~16 m/s (owner 12/24: the ride after the bridge was too fast)
 function advanceFilm(dt: number, imp = 0) {
@@ -197,11 +197,11 @@ function advanceFilm(dt: number, imp = 0) {
   const [s0, s1, e0, e1] = FLIGHT.sydney
   const cruise = 1 + (FLIGHT.rate - 1) * sm((t - a) / 1.8) * (1 - sm((t - (b - 1.8)) / 1.8))
     + (FLIGHT.sydneyRate - FLIGHT.rate) * sm((t - s0) / (s1 - s0)) * (1 - sm((t - e0) / (e1 - e0)))
-  const sea = 0.6 * sm((t - 3.5) / 2) * (1 - sm((t - 12) / 3)) // the open-sea approach is kept short
+  const sea = 1.2 * sm((t - 3.5) / 2) * (1 - sm((t - 12) / 3)) // the open-sea approach is kept short
   const glebe = 0.5 * sm((t - 41) / 2) * (1 - sm((t - 47) / 2)) // owner 12/18: the street after the left turn comes up sooner
   flight.ramp = Math.min(1, flight.ramp + dt / FLIGHT.accel)
   const settle = 1 + sm((t - 33.5) / 1) * (1 - sm((t - 41.5) / 1.5)) // owner 12/18 (later): the left turn into Glebe runs twice as fast // owner 12/18: the hero eases almost to a stop while the camera travels over them into first person
-  const land = 1 + 0.45 * sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/24: gentler descent (was 1 + …, a plunge) // owner 12/18: the descent onto Bondi takes half as long
+  const land = 1 + 1.1 * sm((t - 5) / 2) * (1 - sm((t - 15.5) / 1.5)) // owner 12/24: gentler descent (was 1 + …, a plunge) // owner 12/18: the descent onto Bondi takes half as long
   const takeoff = 0.5 + 0.5 * sm((t - 7.4) / 2.5) // owner: the rise from the gate into the clouds runs at half speed
   const after = 1 - 0.45 * sm((t - 31.2) / 1.2) * (1 - sm((t - 45) / 3)) // owner 12/24: after Get in Touch the ride is much slower
   let r = (cruise + glebe + sea) * takeoff * settle * land * after * Math.max(0.04, sm(flight.ramp))
@@ -212,9 +212,9 @@ function advanceFilm(dt: number, imp = 0) {
       setUi(next === FLIGHT.works, next === FLIGHT.contact)
       return
     }
-    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 12 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
+    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 22 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
   }
-  r = r + (R_HOME * Math.max(0.04, sm(flight.ramp)) - r) * sm((t - 41) / 2) // owner 12/24: the street, the yard and the window are crossed at one even speed
+  r = r + (R_HOME * Math.max(0.04, sm(flight.ramp)) - r) * sm((t - 32.5) / 1.5) // owner 12/24: the street, the yard and the window are crossed at one even speed
   flight.rate = r
   film.time = Math.min(next >= 0 ? next : FILM_END, t + dt * r)
 }
@@ -271,7 +271,7 @@ export function stepStory(dt: number, reduced: boolean) {
       const D = story.dur || STORY.pass, u = Math.min(1, story.pt / D), u2 = u * u, u3 = u2 * u
       drive((2 * u3 - 3 * u2 + 1) * story.from + (u3 - 2 * u2 + u) * D * story.v0 + (-2 * u3 + 3 * u2) * STORY.tPass + (u3 - u2) * D * (0.5 * FILM_START_SPEED / LENGTH))
       const mid = (STORY.tStop + STORY.tPass) / 2, dm = Math.abs(journey.current - mid) * LENGTH // metres from the gate centre
-      wash = 0 // owner 12/24: no white flash at all, the street hands over to cloud sky without a cut // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
+      wash = 0.4 * sm((story.pt - (D - 1.6)) / 1.2) // owner 12/24: only a soft mist (not white) while the street hands over to cloud sky // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
       if (u >= 1) { hold(STORY.tPass); enterFilm(0, false) }
       break
     }
