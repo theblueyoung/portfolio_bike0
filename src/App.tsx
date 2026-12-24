@@ -17,6 +17,7 @@ import ContactView from './ui/ContactView'
 import ContactTease from './ui/ContactTease'
 import './ui/ux.css'
 import Chrome from './ui/Chrome'
+import Music from './ui/Music'
 import ErrorBoundary from './ui/ErrorBoundary'
 
 const Scene = lazy(() => import('./scene/Scene'))
@@ -48,6 +49,7 @@ export default function App() {
       {ready && <ScrollCursor />}
       <ContactTease />
       {ready && <Chrome />}
+      {ready && <Music />}
       <Works />
       <Sections />
       <Loading />

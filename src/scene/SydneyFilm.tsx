@@ -158,7 +158,7 @@ function field(x: number, z: number) {
   else if (z > -282) h = -4 + 4 * sm(-266, -282, z)
   else { h = Math.max(town, .6 * sm(-300, -345, z)); urban = 1 }
   if (z < -345) {
-    const w = harbourWater(x, z), land = Math.max(town, .6) + (1.5 - Math.max(town, .6)) * sm(230, 280, ax) // owner 12/24: the far hillsides are flat ground
+    const w = harbourWater(x, z), land = Math.max(town, .6) + (1.5 - Math.max(town, .6)) * sm(90, 150, ax) // owner 12/24: the far hillsides are flat ground
     h = w <= 0 ? land : land + (SEA_H - 5.5 - land) * sm(0, 2.4, w)
     urban = w <= 0 ? .6 : 0
     if (z < -460) h = glebeSink(x, z, h)
@@ -2025,7 +2025,7 @@ const NG = (x: number, z: number) => NH(x, z)
  */
 function NGR(x: number, z: number) {
   const nh = NH(x, z), land0 = Math.max(nh + (NG(x, z) - nh) * sm(12, 230, Math.abs(x) - riverHW(z)), .6), w = harbourWater(x, z)
-  const land = land0 + (1.5 - land0) * sm(230, 280, Math.abs(x)) // owner 12/24: flat far sides
+  const land = land0 + (1.5 - land0) * sm(90, 150, Math.abs(x)) // owner 12/24: flat far sides
   return glebeSink(x, z, w <= 0 ? land : land + (SEA_H - 5.5 - land) * sm(0, 2.4, w))
 }
 /** North-ground vertex grid (shared by the mesh and by anything seated on it); runs out to the river's horizon end. */
@@ -2234,7 +2234,7 @@ function buildTown() {
   for (const sd of [-1, 1]) for (const [za, zb] of [[-309, -319], [-332, -359]] as [number, number][]) row(sink, r, H, sd * 7.5, za, 0, -1, za - zb, -sd * Math.PI / 2, 'house', 12)
   // north shore east of the river (behind the bridge); the west rows now fall on GlebeHome's slot, so they draw into the discarded list
   // (same RNG draws: everything after stays put)
-  for (const sd of [-1, 1]) for (const z of [-514, -540]) row(sd < 0 ? sink : T, r, NGR, sd * 82, z, sd, 0, 240, 0, 'house', 12)
+  for (const sd of [-1, 1]) for (const z of [-514, -540]) row(sink, r, NGR, sd * 82, z, sd, 0, 240, 0, 'house', 12) // owner 12/24: back rows removed (sink keeps the RNG stream)
   // river past the bridge: houses facing the channel on both banks (fronts 9 m behind the quay face line, behind the quay walk + front
   // gardens), a second row further back, and harbour-frontage rows along the north quay. The left bank stays open from the bridge to
   // z -645 for the quarter turn and GlebeHome. Own RNG stream (everything above stays put).
@@ -2242,12 +2242,11 @@ function buildTown() {
   const bank = (x: number, z0: number, yaw: number) => row(T, rv, NGR, x, z0, 0, -1, z0 - RIVER.wide, yaw, 'house', 11)
   const bankBody0 = T.body.length, bankRoof0 = T.roof.length
   bank(RIVER.hw + 9, RIVER.z0 - 8, -Math.PI / 2)
-  bank(RIVER.hw + 34, -556, -Math.PI / 2) // behind the -540 north-shore row's backs
+  row(sink, rv, NGR, RIVER.hw + 34, -556, 0, -1, -556 - RIVER.wide, -Math.PI / 2, 'house', 11) // owner 12/24: back row removed
+  //bank(RIVER.hw + 34, -556, -Math.PI / 2) // behind the -540 north-shore row's backs
   bank(-(RIVER.hw + 9), -645, Math.PI / 2)
   bank(-(RIVER.hw + 34), -645, Math.PI / 2)
   // owner 12/24: twice the houses behind the bridge: one more row behind each bank
-  bank(RIVER.hw + 59, -580, -Math.PI / 2)
-  bank(-(RIVER.hw + 59), -660, Math.PI / 2)
   // BANK-VARIETY: the small wall / roof palettes repeat identical colours along the long terrace runs on both river banks. Each bank
   // wall and roof instance gets a seeded tone (brightness) and warm / cool drift on its own RNG stream (rv and every stream above stay
   // put; placement, geometry and draw counts unchanged). Colours are linear, so the shader's material picks (brick vs render, terracotta

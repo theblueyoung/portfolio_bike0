@@ -74,3 +74,6 @@ button.burger:focus-visible { outline: none; } /* owner 12/24: no red ring after
 
 .nm-n { font-size: 11px; letter-spacing: .24em; opacity: .55; font-weight: 600; }
 .ct-sub { white-space: pre-line; }
+
+.music-btn { position: fixed; left: 20px; bottom: 18px; z-index: 40; padding: 8px 12px; border-radius: 10px; border: 0; cursor: pointer; font: 600 12px/1 inherit; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: rgba(20,22,30,.42); backdrop-filter: blur(8px); text-shadow: 0 1px 6px rgba(0,0,0,.5); transition: background .2s, transform .15s; }
+.music-btn:hover { background: rgba(20,22,30,.6); } .music-btn:active { transform: scale(.97); }
