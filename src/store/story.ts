@@ -17,7 +17,7 @@ export const WALK_LOCK_S = 3.4 // owner 12/18: no walk; the opening is a first-p
 export const STORY = {
   tStop: T_STOP, tPass: T_PASS, tLand: tAtZ(-1345), // legacy stop 10 m before the gate centre; the pass ends 10 m past it (= film origin)
   tAuto: Math.max(tAtWorldZ(RIVER.zSouth), tAtWorldZ(RIVER.zNorth)), // owner 12/24: from the end of the Han bridge the rider rides by itself (first person) up to the gate
-  tApproach: T_STOP - 110 / LENGTH, // the rolling first-person approach starts ~120 m before the gate (≈5 s of easing from full speed)
+  tApproach: T_STOP - 100 / LENGTH, // the rolling first-person approach starts ~120 m before the gate (≈5 s of easing from full speed)
   floor: SYD_T[1], // legacy: after the old flight the bike could not roll back into the transition window
   stopHold: 0.9, pass: 4.2, swapVeil: 0.45, gather: 2.4, fly: 8.5, land: 1.8, hover: 1.2, height: 26,
 }
@@ -182,7 +182,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
 const manual = { v: 0, on: false }
 const R_HOME = 0.83
 let autoV = 0
-const AUTO_V = 8 / LENGTH // ~8 m/s (owner 12/24: the ride after the bridge was too fast)
+const AUTO_V = 16 / LENGTH // ~16 m/s (owner 12/24: the ride after the bridge was too fast)
 function advanceFilm(dt: number, imp = 0) {
   const t = film.time
   if (t < MANUAL_T - 1) manual.on = false
@@ -212,7 +212,7 @@ function advanceFilm(dt: number, imp = 0) {
       setUi(next === FLIGHT.works, next === FLIGHT.contact)
       return
     }
-    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 5.5 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
+    r = Math.min(r, cruise * Math.max(0.05, Math.min(1, Math.sqrt(left / (next === FLIGHT.contact ? 12 : FLIGHT.approach))))) // the bridge stop starts earlier: a long, soft slow-down
   }
   r = r + (R_HOME * Math.max(0.04, sm(flight.ramp)) - r) * sm((t - 41) / 2) // owner 12/24: the street, the yard and the window are crossed at one even speed
   flight.rate = r
@@ -250,9 +250,9 @@ export function stepStory(dt: number, reduced: boolean) {
       } else if (story.auto && journey.current < STORY.tAuto - 0.002) story.auto = false
       if (!journey.fast && journey.current >= STORY.tApproach && journey.velocity > 0) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
-        const v0 = journey.velocity * speedMul(journey.current), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
+        const v0 = Math.max(journey.velocity * speedMul(journey.current), 16 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
         story.from = journey.current; story.v0 = v0
-        story.dur = Math.min(30, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
+        story.dur = Math.min(60, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
         setPhase('pass')
       }
       break
@@ -271,7 +271,7 @@ export function stepStory(dt: number, reduced: boolean) {
       const D = story.dur || STORY.pass, u = Math.min(1, story.pt / D), u2 = u * u, u3 = u2 * u
       drive((2 * u3 - 3 * u2 + 1) * story.from + (u3 - 2 * u2 + u) * D * story.v0 + (-2 * u3 + 3 * u2) * STORY.tPass + (u3 - u2) * D * (0.5 * FILM_START_SPEED / LENGTH))
       const mid = (STORY.tStop + STORY.tPass) / 2, dm = Math.abs(journey.current - mid) * LENGTH // metres from the gate centre
-      wash = sm((story.pt - (D - STORY.swapVeil)) / STORY.swapVeil) // owner 12/24: only the final white veil, no earlier flash at the gate // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
+      wash = 0 // owner 12/24: no white flash at all, the street hands over to cloud sky without a cut // soft cloud-white as the street is swapped out (no pop) // white just as the world swaps for the film
       if (u >= 1) { hold(STORY.tPass); enterFilm(0, false) }
       break
     }

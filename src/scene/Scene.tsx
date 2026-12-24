@@ -11,6 +11,7 @@ import Rig from './Rig'
 import SydneyLite from './SydneyLite'
 import SydneyFilm from './SydneyFilm'
 import GateMist from './GateMist'
+import CloudPuffs from './CloudPuffs'
 import { GATE_Z } from './path'
 import { GRADED } from './Post'
 // opt-in (?post=1) and heavy (postprocessing passes): loaded only when asked for
@@ -67,6 +68,7 @@ export default function Scene() {
       <Suspense fallback={null}><FilmLayer during={false} hide={passedGate}><World /><GateMist /></FilmLayer><RiderMask><Rider /></RiderMask><Prewarm onDone={setWarm} /></Suspense>
       {/* cinema-local origin = T_PASS world point (FILM_ORIGIN) */}
       <FilmLayer during position={FILM_ORIGIN} from={FILM_CUT[0]} /* owner 12/18: no ground under the take-off - only sky and cloud until the cut inside the cloud layer */><Suspense fallback={null}>{USE_LITE ? <SydneyLite /> : <SydneyFilm />}</Suspense></FilmLayer>
+      <CloudPuffs />
       <Rig sun={sun} />
       {COMPOSER && <Suspense fallback={null}><Composer /></Suspense>}
     </Canvas>

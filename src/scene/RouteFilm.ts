@@ -24,7 +24,7 @@ export const FILM_CUT = [2.7, 7.4] as const
 /** third person over Sydney until Glebe, then a smooth (no veil) move back into the eyes for the street and the house */
 export const FILM_FP_BACK = [36, 41.5] as const // owner 12/18: into the eyes during the left turn after the bridge
 /** m/s along -Z when the gate pass hands over: the film lifts off from the bike's rolling speed instead of from rest */
-export const FILM_START_SPEED = 8
+export const FILM_START_SPEED = 4
 /** film time where menu chapters land: 'beyond' → Bondi, 'mywork' → entering Glebe */
 export const FILM_SEEK = { beyond: 9, mywork: 48 }
 export const FILM_ORIGIN = pointAt(T_PASS, new THREE.Vector3()).setY(0)
@@ -104,7 +104,7 @@ const sm = THREE.MathUtils.smoothstep
 /** white cloud veil 0..1 (Hud overlay): world→film swap at 0 s, and both camera cuts inside the cloud layer */
 export function filmVeil(time: number) {
   const bump = (c: number) => 1 - sm(Math.abs(time - c), 0.08, 0.6)
-  return Math.max(1 - sm(time, 0.05, 0.5), bump(FILM_CUT[0]))
+  return bump(FILM_CUT[0]) // owner 12/24: no white veil when the film starts
 }
 
 const FWD = new THREE.Vector3(0, 0, -1)

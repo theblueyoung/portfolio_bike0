@@ -8,12 +8,12 @@ import './GateGallery.css'
 i18n.addResourceBundle('en', 'gate', {
   title: 'Selected Works', hint: 'Scroll · drag · ← →', preview: 'Preview', previewNote: 'Case study in progress — layout preview only.',
   open: 'View', back: 'Back to works', sydney: 'Ride the clouds to Sydney', end: 'The road ends here. The sky keeps going.', of: '/', gallery: 'Gallery', close: 'Close',
-  flightHint: 'Swipe · drag · ← → to browse', flightGo: 'Scroll down to fly on', left: 'Turn left', leftAlt: '← · swipe left · or scroll',
+  flightHint: 'Scroll · swipe · drag · ← → to browse', flightGo: 'Press Sydney to fly on', left: 'Turn left', leftAlt: '← · swipe left · or scroll',
 }, true, true)
 i18n.addResourceBundle('ko', 'gate', {
   title: '선별 작업', hint: '스크롤 · 드래그 · ← →', preview: '미리보기', previewNote: '케이스 스터디 준비 중 — 레이아웃 미리보기입니다.',
   open: '자세히', back: '작업 목록으로', sydney: '구름을 타고 시드니로', end: '길은 여기서 끝나고, 하늘은 계속됩니다.', of: '/', gallery: '갤러리', close: '닫기',
-  flightHint: '스와이프 · 드래그 · ← → 로 둘러보기', flightGo: '아래로 스크롤하면 계속 날아갑니다', left: '왼쪽으로', leftAlt: '← · 왼쪽 스와이프 · 또는 스크롤',
+  flightHint: '스크롤 · 스와이프 · 드래그 · ← → 로 둘러보기', flightGo: '시드니 버튼을 누르면 계속 날아갑니다', left: '왼쪽으로', leftAlt: '← · 왼쪽 스와이프 · 또는 스크롤',
 }, true, true)
 
 const asset = (p: string) => import.meta.env.BASE_URL + p
@@ -84,16 +84,13 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
       const k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
       const dx = e.deltaX * k, dy = e.deltaY * k
       g.x += dx; g.y += dy
-      if (!g.axis && Math.hypot(g.x, g.y) > 8) g.axis = Math.abs(g.x) > Math.abs(g.y) ? 'x' : 'y'
-      if (g.axis === 'x') tr.scrollLeft += dx
-      else if (g.axis === 'y' && !g.used && g.t0 > opened.current && g.y > FWD_PX) g.used = onContinue!()
+      tr.scrollLeft += Math.abs(dx) > Math.abs(dy) ? dx : dy // owner 12/24: any wheel / pull browses sideways; only the Sydney button flies on
     }
     const tt = { x: 0, y: 0, t0: 0, used: false }
     const ts = (e: TouchEvent) => { const p = e.touches[0]; Object.assign(tt, { x: p.clientX, y: p.clientY, t0: performance.now(), used: false }) }
     const tm = (e: TouchEvent) => {
       if (openId || tt.used) return
       const p = e.touches[0], dx = p.clientX - tt.x, dy = p.clientY - tt.y
-      if (-dy > SWIPE_PX && Math.abs(dy) > Math.abs(dx) * 1.3 && tt.t0 > opened.current) tt.used = onContinue!() // swipe up = forward
     }
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('touchstart', ts, { passive: true })
@@ -109,13 +106,6 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
       e.stopPropagation()
       const el = track.current
       if (openId || !el) return
-      if (inFlight && (e.key === 'ArrowDown' || e.key === 'PageUp')) { e.preventDefault(); return } // back is not a direction in flight
-      if (inFlight && FWD_KEYS.has(e.key)) {
-        if (e.key === ' ' && (e.target as HTMLElement | null)?.closest?.('button')) return // Space on a focused card opens it natively
-        e.preventDefault()
-        if (!e.repeat) onContinue!()
-        return
-      }
       if (e.key === 'Home') el.scrollTo({ left: 0, behavior: 'smooth' })
       else if (e.key === 'End') el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
       else {
