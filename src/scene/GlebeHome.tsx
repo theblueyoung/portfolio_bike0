@@ -2,9 +2,9 @@ import { skyUniforms } from './Sky'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { film } from './RouteFilm'
 import { xf, seg } from './Inst'
 import { TIER } from '../config/quality'
-import { film } from './RouteFilm'
 
 /*
   Ending set: a fictional inner-Sydney lane (no addresses, numbers, place names or sign lettering anywhere).
@@ -3252,7 +3252,6 @@ function build() {
       C.box(glow, 0, Y0 + 0.02, 0.0042, 0.25, 0.026, 0.001, '#b9a9cf') // dock
       ;['#3f8cff', '#35c759', '#ff9f0a', '#ff453a', '#ffffff', '#bf5af2', '#64d2ff'].forEach((c, i) => C.box(glow, -0.102 + i * 0.034, Y0 + 0.02, 0.005, 0.02, 0.019, 0.001, c))
     }
-    Cy(plain, -0.74, DT + 0.07, DZ0 + 0.25, 0.07, 0.14, '#d8cfc0'); for (let i = 0; i < 20; i++) bags.bloom.add(T.plane, xf(-0.74 + Math.cos(i * 2.4) * 0.03, DT + 0.15 + (i % 5) * 0.025, DZ0 + 0.25 + Math.sin(i * 2.4) * 0.03, 0.2, 0.1, 1, i * 2.4, -0.9 + (i % 3) * 0.2, 0.3 - (i % 5) * 0.15), i % 2 ? '#6f9a55' : '#557f45', 1, rect(256, 0, 256, 128, 512, 256)) // owner 12/24: a third fewer leaves, back on the left
     { // walnut side chair: round splayed legs, rear posts carrying a curved, raked back rail, side stretchers, an upholstered seat pad
       const CM = xf(0.15, FL, BZ + 1.5, 1, 1, 1, 0.3), C = L(CM), WAL = '#6e4c34', WALD = '#5b3d2a', FAB = '#d8d0c0'
       for (const sx of [-1, 1]) {
@@ -5476,8 +5475,8 @@ export default function GlebeHome() {
     beamMat.uniforms.uTime.value = t
     ptMat.uniforms.uTime.value = t
     FILL.dapT.value = t
-    // owner 12/24: the ~1M-triangle jacaranda crown is 600+ m away until the river pass: skip drawing it then (cost 10-17 ms/frame over Bondi and the harbour)
-    const bl = homeGroup.current?.children.find((c) => c.name === 'home.merged.bloom'); if (bl) bl.visible = film.time >= 29
+    // owner 12/25: the whole home room (~1.6M triangles, shadow caster too) is hundreds of metres away until the final stretch: skip it then
+    if (homeGroup.current) homeGroup.current.visible = film.time >= 31 || film.time < 0.5
   })
   // PARTICLE-SCALE: uScale (px per world unit at view depth 1) is derived per draw from the viewport actually bound
   // for this pass (canvas viewport in device pixels, or the render target's own viewport for offscreen / scaled
