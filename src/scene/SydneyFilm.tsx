@@ -158,7 +158,7 @@ function field(x: number, z: number) {
   else if (z > -282) h = -4 + 4 * sm(-266, -282, z)
   else { h = Math.max(town, .6 * sm(-300, -345, z)); urban = 1 }
   if (z < -345) {
-    const w = harbourWater(x, z), land = Math.max(town, .6)
+    const w = harbourWater(x, z), land = Math.max(town, .6) + (1.5 - Math.max(town, .6)) * sm(230, 280, ax) // owner 12/24: the far hillsides are flat ground
     h = w <= 0 ? land : land + (SEA_H - 5.5 - land) * sm(0, 2.4, w)
     urban = w <= 0 ? .6 : 0
     if (z < -460) h = glebeSink(x, z, h)
@@ -2024,7 +2024,8 @@ const NG = (x: number, z: number) => NH(x, z)
  * overlap, z -506 .. -512).
  */
 function NGR(x: number, z: number) {
-  const nh = NH(x, z), land = Math.max(nh + (NG(x, z) - nh) * sm(12, 230, Math.abs(x) - riverHW(z)), .6), w = harbourWater(x, z)
+  const nh = NH(x, z), land0 = Math.max(nh + (NG(x, z) - nh) * sm(12, 230, Math.abs(x) - riverHW(z)), .6), w = harbourWater(x, z)
+  const land = land0 + (1.5 - land0) * sm(230, 280, Math.abs(x)) // owner 12/24: flat far sides
   return glebeSink(x, z, w <= 0 ? land : land + (SEA_H - 5.5 - land) * sm(0, 2.4, w))
 }
 /** North-ground vertex grid (shared by the mesh and by anything seated on it); runs out to the river's horizon end. */
@@ -2284,9 +2285,6 @@ function buildTown() {
   for (const sd of [-1, 1]) {
     const lo = (a: number, b: number) => (sd > 0 ? a : -b), hi = (a: number, b: number) => (sd > 0 ? b : -a)
     scatter(T, r, lo(165, 460), hi(165, 460), -160, -258, step, capes, () => 0)
-    scatter(T, r, lo(338, 620), hi(338, 620), -292, -362, step, hills, yawIn)
-    scatter(T, r, lo(342, 620), hi(342, 620), -374, -504, step, hills, yawIn)
-    scatter(T, r, lo(335, 620), hi(335, 620), -518, -600, step, NGR, () => 0)
   }
   // Bondi Park: two rows of Norfolk pines along the promenade, Moreton Bay figs on the slope
   // BONDI-PINES: staggered heights, alternating along each row, offset between the two rows and opposite across x = 0, so the mirrored
@@ -2342,7 +2340,7 @@ function buildTown() {
   // north-shore knolls seen past the bridge (t25–28): clumped tall eucalypt stands breaking the knoll crests, so the skyline reads as
   // low treed hills. Own RNG stream (nothing above shifts); instances in the existing trunk / crown draws (no new draw calls).
   const rk = rng(1150), EUC = ['#44583a', '#4f6040', '#5c6a4c', '#3e5034']
-  for (let i = 0, n = LOW ? 180 : 400; i < n; i++) { // owner 12/24: twice the trees
+  for (let i = 0, n = 0; i < n; i++) { // owner 12/24: no trees on the north-shore hills (performance)
     const px = (rk() * 2 - 1) * 560, pz = -625 - rk() ** .8 * 260, th = 9 + rk() * 7, rot = rk() * 6, tint = EUC[Math.floor(rk() * EUC.length)]
     if (fbm(px * .011 + 5.1, pz * .011 + 2.2) + rk() * .2 < .5) continue // stands with gaps, not an even sprinkle
     if (clearN(px, pz, 50)) continue // river valley floor + bank rows, GlebeHome

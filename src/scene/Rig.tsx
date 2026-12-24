@@ -23,7 +23,7 @@ export const intro = { mix: 1 }
 /** rear-follow camera pulled in so the rider reads ~20 % bigger (PM P1133) */
 const RIDE_ZOOM = 1.2
 /** Han River crane view (offsets before RIDE_ZOOM → 10 m back, 8 m up; stays under the cross-braces at ~10 m). Looks down at ~27°. */
-const CRANE = { dist: 8.6, height: 5.6, ahead: 6.8, lookY: 0.2, ramp: 36 } // owner 12/24: the rider stays the same size on the river bridges (was 12 / 9.6 high crane)
+const CRANE = { dist: 15, height: 11, ahead: 9, lookY: -0.6, ramp: 36 } // owner 12/24: the rider stays the same size on the river bridges (was 12 / 9.6 high crane)
 
 const V_MAX = 0.05 * SPEED_SCALE // progress/s — constant world speed (~40 units/s) regardless of path length
 const STOP_ZONE = 0.04 // progress distance before the final stop where the bike eases to a halt

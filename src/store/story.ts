@@ -44,7 +44,7 @@ export const useStory = create<{ phase: Phase; walk: boolean; room: boolean; gal
 export const FLIGHT = { works: 0.6, /* owner 12/24: the works appear straight after the gate, over plain cloud */ contact: 31.2, /* owner: Contact Me under the Harbour Bridge */ left: -1, fast: [3, 37] as const, rate: 1.51, sydney: [5, 7.5, 32, 36] as const, sydneyRate: 2.4, /* owner 12/18: slower over Sydney (was 3.78) */ approach: 1.6, accel: 1.4, armMs: 650 }
 /** hot film pacing state: rate = current film speed multiplier; hold = film time being waited at (-1 none); done flags = holds already passed
  *  (leftDone is legacy and always true) */
-export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, contactDone: false, leftDone: true, heldAt: 0 }
+export const flight = { ramp: 1, rate: 1, hold: -1, worksDone: false, creep: 0, contactDone: false, leftDone: true, heldAt: 0 }
 
 /** the cue is always null now; a stale value from an older build / hot reload is cleared */
 const setUi = (works: boolean, contact = false) => {
@@ -67,7 +67,7 @@ export function releaseFlight(kind: 'works' | 'left' | 'contact') {
   return true
 }
 function resetFlight(time: number) {
-  flight.ramp = 1; flight.rate = 1; flight.hold = -1; flight.heldAt = 0
+  flight.ramp = 1; flight.rate = 1; flight.hold = -1; flight.heldAt = 0; flight.creep = 0
   flight.worksDone = time > FLIGHT.works + 1e-3
   flight.contactDone = time > FLIGHT.contact + 1e-3
   flight.leftDone = true
@@ -182,7 +182,7 @@ export function closeContact() { if (story.phase === 'contact') setPhase('done')
 const manual = { v: 0, on: false }
 const R_HOME = 0.75
 let autoV = 0
-const AUTO_V = 16 / LENGTH // ~16 m/s (owner 12/24: the ride after the bridge was too fast)
+const AUTO_V = 24 / LENGTH // ~16 m/s (owner 12/24: the ride after the bridge was too fast)
 function advanceFilm(dt: number, imp = 0) {
   const t = film.time
   if (t < MANUAL_T - 1) manual.on = false
@@ -192,7 +192,10 @@ function advanceFilm(dt: number, imp = 0) {
     flight.rate = manual.v; film.time = Math.min(FILM_END, Math.max(MANUAL_T, t + manual.v * dt)); return
   }
   const next = !flight.worksDone && t <= FLIGHT.works + 1e-3 ? FLIGHT.works : !flight.contactDone && t <= FLIGHT.contact + 1e-3 ? FLIGHT.contact : -1
-  if (flight.hold >= 0) { film.time = flight.hold; flight.rate = 0; return } // waiting for the user
+  if (flight.hold >= 0) { // owner 12/24: the clouds never stop - while the works wait the camera keeps creeping (slower and slower, never past the cut at 2.7)
+    flight.creep += (1.9 - flight.creep) * Math.min(1, dt * 0.08); flight.rate = 0.08
+    film.time = flight.hold + (flight.hold === FLIGHT.works ? flight.creep : 0); return
+  } // waiting for the user
   const [a, b] = FLIGHT.fast
   const [s0, s1, e0, e1] = FLIGHT.sydney
   const cruise = 1 + (FLIGHT.rate - 1) * sm((t - a) / 1.8) * (1 - sm((t - (b - 1.8)) / 1.8))
@@ -244,7 +247,7 @@ export function stepStory(dt: number, reduced: boolean) {
   switch (story.phase) {
     case 'ride':
       if (!journey.fast && !reduced && journey.current >= STORY.tAuto) { // automatic ride, eased up from the current speed
-        if (!story.auto) { story.auto = true; autoV = Math.max(0, journey.velocity) }
+        if (!story.auto) { story.auto = true; autoV = Math.max(0, journey.velocity * speedMul(journey.current)) } // starts at the speed it is already travelling: no sudden slow-down
         autoV += (AUTO_V - autoV) * (1 - Math.exp(-1.2 * dt))
         drive(journey.current + autoV * dt)
       } else if (story.auto && journey.current < STORY.tAuto - 0.002) story.auto = false

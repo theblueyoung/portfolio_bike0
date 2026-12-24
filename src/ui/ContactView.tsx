@@ -6,8 +6,8 @@ import { releaseFlight } from '../store/story'
 const isRealEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !/example\.|^your-|^name@/i.test(e)
 const isRealLink = (u: string) => { try { const x = new URL(u); return x.pathname.replace(/\/$/, '').length > 1 && !/example\./.test(x.hostname) } catch { return false } }
 const face = (i: number) => `${import.meta.env.BASE_URL}private-faces/f${i}.webp`
-type Key = 'mail' | 'social' | 'credits'
-const ITEMS: { key: Key; glyph: string; face: number }[] = [{ key: 'mail', glyph: '@', face: 0 }, { key: 'social', glyph: 'in', face: 2 }, { key: 'credits', glyph: '©', face: 4 }]
+type Key = 'mail' | 'social'
+const ITEMS: { key: Key; glyph: string; face: number }[] = [{ key: 'mail', glyph: '@', face: 0 }, { key: 'social', glyph: 'in', face: 2 }]
 
 /** Contact Me, held under the Harbour Bridge. A forward scroll / swipe / ↓ rides on (first person) to Glebe. */
 export default function ContactView() {
@@ -60,7 +60,6 @@ export default function ContactView() {
         <div className="ct-card" role="status">
           {open === 'mail' && (isRealEmail(email) ? <a href={`mailto:${email}`}>{email}</a> : <span>{t('ui:contactView.mailSoon')}</span>)}
           {open === 'social' && (links.length ? links.map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>) : <span>{t('ui:contactView.socialSoon')}</span>)}
-          {open === 'credits' && <span>{t('ui:contactView.creditsText')}</span>}
         </div>
       )}
       <button className="ct-go" onClick={() => releaseFlight('contact')}><i aria-hidden>↓</i>{t('ui:contactView.go')}</button>
