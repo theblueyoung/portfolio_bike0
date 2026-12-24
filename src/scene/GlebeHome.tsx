@@ -5020,9 +5020,9 @@ function addCanopyStable(m: THREE.MeshStandardMaterial) {
     s.vertexShader = 'uniform float uSwayT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { float sp_ = position.x * 0.9 + position.z * 0.7 + position.y * 0.5;
         float sk_ = 1.0 - step(abs(position.x + 0.74), 0.45) * step(abs(position.z + 565.15), 0.45) * step(abs(position.y - 4.0), 0.55); // owner: the potted plant on the desk does not sway
-        transformed.x += sk_ * (0.045 * sin(uSwayT * 1.3 + sp_) + 0.02 * sin(uSwayT * 2.9 + sp_ * 2.3));
-        transformed.y += sk_ * 0.02 * sin(uSwayT * 1.7 + sp_ * 1.4);
-        transformed.z += sk_ * 0.035 * sin(uSwayT * 1.1 + sp_ * 0.8); }`)
+        transformed.x += sk_ * (0.14 * sin(uSwayT * 1.3 + sp_) + 0.06 * sin(uSwayT * 2.9 + sp_ * 2.3));
+        transformed.y += sk_ * 0.06 * sin(uSwayT * 1.7 + sp_ * 1.4);
+        transformed.z += sk_ * 0.1 * sin(uSwayT * 1.1 + sp_ * 0.8); }`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <alphatest_fragment>', /* glsl */ `
       vec2 csT = ${uv} * vec2(512.0, 256.0);
