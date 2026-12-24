@@ -2,6 +2,6 @@
   "about": { "title": "소개", "lead": "명확하고 인간적이며, 어딘가 살아 있는 디지털 제품을 디자인합니다.", "body": "UX/UI·인터랙션 디자이너 전유영입니다. 분당의 동네에서 서울을 지나 계속 이어지는 길까지, 이 여정은 제가 성장을 바라보는 방식입니다. 한 번의 페달링씩 나아갑니다.", "facts": [{ "k": "직무", "v": "UX/UI & 인터랙션 디자이너" }, { "k": "근무 지역", "v": "전 세계 원격 근무 · 시드니 현장 근무" }, { "k": "희망 형태", "v": "정규직 · 프리랜서" }] },
   "philosophy": { "title": "디자인 철학", "lead": "좋은 디자인은 거의 느끼지 못할 만큼 매끄럽고, 기꺼이 타고 싶은 길입니다.", "points": [{ "t": "사람이 먼저", "d": "모든 결정은 사용하는 사람과 그가 놓인 상황에서 출발합니다." }, { "t": "움직임 속의 명료함", "d": "모션은 장식이 아니라, 무슨 일이 일어나는지와 다음에 어디로 갈지를 설명합니다." }, { "t": "끊임없는 성장", "d": "계속 테스트하고 배우고 다듬습니다. 프로젝트마다 길이 조금씩 더 멀어집니다." }] },
   "skills": { "title": "스킬", "groups": [{ "name": "디자인", "items": ["UX 리서치", "UI 디자인", "프로토타이핑", "디자인 시스템"] }, { "name": "인터랙션", "items": ["모션", "마이크로 인터랙션", "3D / WebGL 컨셉"] }, { "name": "툴", "items": ["Figma", "Blender", "React"] }] },
-  "contact": { "title": "연락처", "body": "정규직과 프리랜서 프로젝트 모두 열려 있습니다.\n사람들이 즐겨 쓰는 무언가를 함께 만들어요.", "email": "your-email@example.com", "links": [{ "label": "LinkedIn", "url": "https://www.linkedin.com/" }, { "label": "Behance", "url": "https://www.behance.net/" }] },
+  "contact": { "title": "연락처", "body": "정규직과 프리랜서 프로젝트 모두 열려 있습니다.\n사람들이 즐겨 쓰는 무언가를 함께 만들어요.", "email": "your-email@example.com", "links": [{ "label": "LinkedIn", "url": "https://www.linkedin.com/" }, { "label": "Instagram", "url": "https://www.instagram.com/" }] },
   "journey": { "title": "나의 여정" }
 }

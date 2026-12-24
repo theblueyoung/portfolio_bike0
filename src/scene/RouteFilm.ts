@@ -60,9 +60,7 @@ const KEYS: [number, number, number, number][] = [
   [30.5, 0, 8, -429.05], // level at y 8 (deck clearance) 18 m before the bridge line
   [33, 0, 8, -461.3], // bridge z=-447 passed at t≈31.9, still level
   ...turnKeys(), // t34 .. t42: wide eased left turn onto the Glebe street (see turnKeys)
-  [47.8, -129, 5.6, -550], // owner 12/24: 12.9 m/s from the bridge on - bridge, turn, street and window are one even speed
-  [48.7, -140.2, 5.6, -550],
-  [49.1, -140.2, 5.6, -550],
+  [49.1, -125, 5.6, -550], // owner 12/24: the pace eases down from the street to a stop at the window (a constant speed felt like a rush inside the small room)
 ]
 const N = KEYS.length
 const T = KEYS.map((k) => k[0])
@@ -80,7 +78,7 @@ const M = P.map((p) => {
   return m
 })
 for (let i = T.indexOf(TURN[1]); i < N; i++) { M[0][i] = -12.9; M[1][i] = 0; M[2][i] = 0 }
-M[0][N - 2] = -9; M[0][N - 1] = 0 // settles only in the last half second, inside the room // owner 12/24: from the street on, one dead-even speed, no dip before the window (the limiter used to stall the eye to 1 m/s)
+M[0][N - 1] = 0
 M[2][0] = -FILM_START_SPEED // continuous with the end of the gate pass
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 function axis(a: number, time: number) {
@@ -124,7 +122,7 @@ const HOME_FWD = new THREE.Vector3(-1, 0, 0)
 /** yaw from the home heading: 0 = -X, positive = turning left (toward +Z) */
 const homeYaw = (from: THREE.Vector3, to: THREE.Vector3) => Math.atan2(to.z - from.z, -(to.x - from.x))
 /** HOME-TURN: final framing in the room (balcony windows screen left, fireplace right), reached at HOME_T1 and held to FILM_END */
-const HOME_T0 = 47.4, HOME_T1 = 49.0
+const HOME_T0 = 45.6, HOME_T1 = 49.0
 /** TURN-TIMING: yaw eases on its own, longer window — starts once the eye has cleared the balcony entrance (x=-130 at t=51), before the
  *  translation, so t52 already shows the turn under way; same end (HOME_T1) → identical t54 framing, lower peak angular speed */
 const HOME_YAW_T0 = 46.4

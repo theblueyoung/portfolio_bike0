@@ -678,7 +678,7 @@ function build() {
         super.add(t, m, col, a, uvr)
         if (m.elements[13] < 2.4) return // owner 12/24: indoor plants and low hedges keep single leaves (the twins made the desk plant look doubled)
         const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), h = Math.sin(e[12] * 12.9898 + e[13] * 78.233 + e[14] * 37.719) * 43758.5453, f = h - Math.floor(h)
-        for (const q of [0, 1.7]) { // owner 12/24: twice again: two jittered twins per card
+        for (const q of [0]) { // owner 12/24: twice again: two jittered twins per card
           const g = (f * (7 + q * 5)) % 1
           const j = new THREE.Matrix4().makeTranslation((g - .5) * s * .8, (((g * 7) % 1) - .5) * s * .55, (((g * 13) % 1) - .5) * s * .8)
           super.add(t, j.multiply(m).multiply(new THREE.Matrix4().makeRotationY(1.1 + q + g * 2)), col, a, uvr)

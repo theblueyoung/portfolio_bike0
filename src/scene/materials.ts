@@ -184,7 +184,7 @@ export function pavement(walk = false) {
       vec2 q = st * vec2(3.3, .71);
       vec2 i = floor(q), f = smoothstep(vec2(0.), vec2(1.), fract(q));
       float wear = mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+1.),f.x),f.y);
-      diffuseColor.rgb *= .97 + .085 * wear + grain * .43 - .11 * polish - .25 * smoothstep(3.57, 4., abs(st.x));
+      diffuseColor.rgb *= .97 + .02 * wear + grain * .12 - .11 * polish - .25 * smoothstep(3.57, 4., abs(st.x));
       // aggregate: pale chips + dark binder pits (fades out when sub-pixel, so no shimmer at distance)
       float rdFine = 1. - smoothstep(.015, .07, max(fw.x, fw.y));
       float rdA = hash21(floor(st * 190.)), rdB = hash21(floor(st * 95. + 17.));
@@ -208,10 +208,10 @@ export function pavement(walk = false) {
         vec3 roadView = normalize(roadPos - cameraPosition);
         float wet = smoothstep(.28,.92,wear + grain*.34);
         float grazing = pow(clamp(1. - abs(roadView.y),0.,1.),3.);
-        float reflectedSky = .038 + .025*wet;
+        float reflectedSky = .05;
         totalEmissiveRadiance += uSky * grazing * reflectedSky;
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor -= .09 * polish + .16 * wear + .08 * grain + .083;\nroughnessFactor = clamp(roughnessFactor + .08 + .1 * rdSpeck, .3, 1.);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = .78;\nroughnessFactor = clamp(roughnessFactor + .08 + .1 * rdSpeck, .3, 1.);')
   }
   return material
 }
