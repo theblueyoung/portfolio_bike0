@@ -1,10 +1,10 @@
-.iv { position: fixed; inset: 0; z-index: 10; pointer-events: none; color: #fff; text-shadow: 0 1px 2px rgba(10, 14, 30, .6), 0 0 10px rgba(30, 34, 46, .55), 0 0 22px rgba(30, 34, 46, .35); /* soft grey halo that hugs the letters only (no panel across the screen) */ word-break: keep-all; }
+.iv { position: fixed; inset: 0; z-index: 10; pointer-events: none; color: #fff; text-shadow: 0 1px 2px rgba(10, 14, 30, .85), 0 2px 8px rgba(10, 14, 30, .7), 0 0 18px rgba(20, 24, 40, .6), 0 0 36px rgba(20, 24, 40, .4); /* soft grey halo that hugs the letters only (no panel across the screen) */ word-break: keep-all; }
 /* soft dark scrim behind the copy so white text holds up on bright sky / pavement */
 .iv-none::before { content: none; /* owner 12/18: no dark scrim behind the name / bio */ position: absolute; z-index: -1; inset: -36px -12vw; background: radial-gradient(closest-side, rgba(12, 16, 32, .42), rgba(12, 16, 32, 0)); pointer-events: none; }
 .iv-bio::before { inset: -28px -24px; }
 .iv-top { position: absolute; top: clamp(72px, 12vh, 140px); left: 0; right: 0; display: grid; justify-items: center; gap: 14px; padding: 0 20px; text-align: center; }
 .iv-name { margin: 0; font-size: clamp(26px, 3.4vw, 48px); font-weight: 700; letter-spacing: .06em; line-height: 1.1; white-space: nowrap; animation: iv-in 1.2s ease-out both; }
-.iv-role { margin: 0; font-size: clamp(10px, 1vw, 13px); font-weight: 600; letter-spacing: .5em; text-transform: uppercase; opacity: .85; animation: iv-in 1.2s .25s ease-out both; }
+.iv-role { margin: 0; font-size: clamp(10px, 1vw, 13px); font-weight: 600; letter-spacing: .5em; text-transform: uppercase; opacity: 1; font-weight: 700; animation: iv-in 1.2s .25s ease-out both; }
 html[lang='ko'] .iv-role { letter-spacing: .3em; }
 .iv-foot { position: absolute; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: clamp(20px, 4vh, 40px); display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 12px; letter-spacing: .12em; opacity: .75; }
 .iv-link { pointer-events: auto; background: none; border: 0; padding: 6px 0; color: inherit; font: inherit; letter-spacing: inherit; border-bottom: 1px solid rgba(255, 255, 255, .5); cursor: pointer; }
