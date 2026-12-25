@@ -248,12 +248,12 @@ export function stepStory(dt: number, reduced: boolean) {
     case 'ride':
       if (!journey.fast && !reduced && journey.current >= STORY.tAuto) { // automatic ride, eased up from the current speed
         if (!story.auto) { story.auto = true; autoV = Math.max(0, journey.velocity * speedMul(journey.current)) } // starts at the speed it is already travelling: no sudden slow-down
-        autoV += (AUTO_V * (1 - 0.5 * sm((journey.current - (STORY.tApproach - 40 / LENGTH)) / (40 / LENGTH))) - autoV) * (1 - Math.exp(-3 * dt)) // owner 12/24: eases to half speed before the gate
+        autoV += (AUTO_V * (1 - 0.67 * sm((journey.current - (STORY.tApproach - 80 / LENGTH)) / (80 / LENGTH))) - autoV) * (1 - Math.exp(-3 * dt)) // owner 12/24: eases to half speed before the gate
         drive(journey.current + autoV * dt)
       } else if (story.auto && journey.current < STORY.tAuto - 0.002) story.auto = false
       if (!journey.fast && journey.current >= STORY.tApproach && journey.velocity > 0) {
         if (reduced) { enterFilm(FILM_END); break } // reduced motion: no pass / flight, the veil fades straight into the room
-        const v0 = story.auto ? Math.max(journey.velocity, 12 / LENGTH) : Math.max(journey.velocity * speedMul(journey.current), 12 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
+        const v0 = story.auto ? Math.max(journey.velocity, 8 / LENGTH) : Math.max(journey.velocity * speedMul(journey.current), 8 / LENGTH), v1 = 0.5 * FILM_START_SPEED / LENGTH, d = STORY.tPass - journey.current
         story.from = journey.current; story.v0 = v0
         story.dur = Math.min(60, Math.max(3, (2 * d) / (v0 + v1))) // constant-deceleration time, kept between 3 and 7 s
         setPhase('pass')

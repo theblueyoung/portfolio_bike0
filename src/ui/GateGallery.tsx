@@ -48,11 +48,33 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
   const lang = (inst.resolvedLanguage ?? 'en') as Lang
   const list = useMemo(publishedProjects, [])
   const track = useRef<HTMLDivElement>(null)
-  const drag = useRef({ on: false, x: 0, left: 0, moved: false })
+  const drag = useRef({ on: false, x: 0, left: 0, moved: false, lx: 0, lt: 0, v: 0 })
   const [active, setActive] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
   const L = (p: (typeof list)[number]): Localized => p.content[lang] ?? p.content.en
   const project = list.find((p) => p.id === openId)
+
+  // owner 12/25: every sideways move (wheel, arrows, drag release) glides to its target with an exponential ease instead of jumping
+  const glideRaf = useRef(0), glideTo = useRef(0)
+  const glide = (delta: number, abs = false) => {
+    const el = track.current
+    if (!el) return
+    const max = el.scrollWidth - el.clientWidth
+    glideTo.current = Math.max(0, Math.min(max, abs ? delta : (glideRaf.current ? glideTo.current : el.scrollLeft) + delta))
+    if (glideRaf.current) return
+    let last = performance.now()
+    const step = (now: number) => {
+      const e = track.current
+      if (!e) { glideRaf.current = 0; return }
+      const k = 1 - Math.exp(-Math.min(0.05, (now - last) / 1000) * 7.5); last = now
+      const diff = glideTo.current - e.scrollLeft
+      if (Math.abs(diff) < 0.4) { e.scrollLeft = glideTo.current; glideRaf.current = 0; return }
+      e.scrollLeft += diff * k
+      glideRaf.current = requestAnimationFrame(step)
+    }
+    glideRaf.current = requestAnimationFrame(step)
+  }
+  useEffect(() => () => cancelAnimationFrame(glideRaf.current), [])
 
   // Wheel → horizontal, and keep the page's journey input from also reacting.
   useEffect(() => {
@@ -62,7 +84,7 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
       e.stopPropagation()
       if (openId) return
       e.preventDefault()
-      el.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      glide(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY)
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
@@ -84,7 +106,7 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
       const k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
       const dx = e.deltaX * k, dy = e.deltaY * k
       g.x += dx; g.y += dy
-      tr.scrollLeft += Math.abs(dx) > Math.abs(dy) ? dx : dy // owner 12/24: any wheel / pull browses sideways; only the Sydney button flies on
+      glide(Math.abs(dx) > Math.abs(dy) ? dx : dy) // owner 12/24: any wheel / pull browses sideways; only the Sydney button flies on
     }
     const tt = { x: 0, y: 0, t0: 0, used: false }
     const ts = (e: TouchEvent) => { const p = e.touches[0]; Object.assign(tt, { x: p.clientX, y: p.clientY, t0: performance.now(), used: false }) }
@@ -106,12 +128,12 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
       e.stopPropagation()
       const el = track.current
       if (openId || !el) return
-      if (e.key === 'Home') el.scrollTo({ left: 0, behavior: 'smooth' })
-      else if (e.key === 'End') el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
+      if (e.key === 'Home') glide(0, true)
+      else if (e.key === 'End') glide(el.scrollWidth, true)
       else {
         const step = (el.querySelector('.gg-card') as HTMLElement | null)?.offsetWidth ?? 320
         const dir = e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'PageUp' ? -1 : 1
-        el.scrollBy({ left: dir * (step + 32), behavior: 'smooth' })
+        glide(dir * (step + 32))
         e.preventDefault()
       }
     }
@@ -132,17 +154,24 @@ export default function GateGallery({ onFinish, onClose, onContinue }: { onFinis
   // Left-button mouse drag. Touch uses native pan-x scrolling.
   const down = (e: RPointerEvent) => {
     if (e.pointerType !== 'mouse' || e.button !== 0 || !track.current) return
-    drag.current = { on: true, x: e.clientX, left: track.current.scrollLeft, moved: false }
+    cancelAnimationFrame(glideRaf.current); glideRaf.current = 0
+    drag.current = { on: true, x: e.clientX, left: track.current.scrollLeft, moved: false, lx: e.clientX, lt: performance.now(), v: 0 }
   }
   const move = (e: RPointerEvent) => {
     const d = drag.current
     if (!d.on || !track.current) return
     const dx = e.clientX - d.x
     if (!d.moved && Math.abs(dx) > 5) { d.moved = true; track.current.setPointerCapture(e.pointerId); track.current.classList.add('is-drag') }
-    if (d.moved) track.current.scrollLeft = d.left - dx
+    if (d.moved) {
+      track.current.scrollLeft = d.left - dx
+      const n = performance.now(), dt = Math.max(1, n - d.lt)
+      d.v = d.v * 0.7 + ((e.clientX - d.lx) / dt) * 0.3; d.lx = e.clientX; d.lt = n
+    }
   }
   const up = () => {
-    drag.current.on = false
+    const d = drag.current
+    if (d.moved && Math.abs(d.v) > 0.15 && performance.now() - d.lt < 90) glide(track.current!.scrollLeft - d.v * 340, true) // release keeps rolling
+    d.on = false
     track.current?.classList.remove('is-drag')
     setTimeout(() => { drag.current.moved = false }, 0) // lets the click after a drag be ignored
   }
